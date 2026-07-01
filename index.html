@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Crooked Crown - A Text Adventure</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0c0b09;--surface:#151210;--border:#2f281f;--text:#e4dccb;--text-dim:#8f8069;
+  --gold:#c9a227;--gold-light:#eac85a;--blue:#7f96a8;--green:#8fbf86;--rose:#c99a6a;--focus:#eac85a;
+  --font:'Courier New',Courier,monospace;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;
+  line-height:1.75;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:1rem;}
+.skip-link{position:absolute;top:-9999px;left:0;background:var(--gold);color:#000;
+  padding:.5rem 1rem;z-index:100;font-weight:bold;}
+.skip-link:focus{top:0;}
+#game-wrapper{width:100%;max-width:780px;display:flex;flex-direction:column;}
+header{border-bottom:1px solid var(--border);padding:1rem 0 .75rem;}
+h1{font-size:1.4rem;color:var(--gold-light);letter-spacing:.15em;text-transform:uppercase;}
+#subtitle{font-size:.85rem;color:var(--text-dim);margin-top:.25rem;}
+#status-bar{background:var(--surface);border:1px solid var(--border);border-top:none;
+  padding:.5rem 1rem;font-size:.8rem;color:var(--text-dim);display:flex;gap:1.5rem;flex-wrap:wrap;}
+#status-bar strong{color:var(--gold);}
+#output-region{background:var(--surface);border:1px solid var(--border);border-top:none;
+  padding:1rem 1.25rem;min-height:420px;max-height:58vh;overflow-y:auto;scroll-behavior:smooth;}
+.chunk{margin-bottom:1.25rem;}
+.chunk:last-child{margin-bottom:0;}
+.chunk h2{font-size:1.05rem;color:var(--gold-light);font-weight:bold;margin-bottom:.5rem;}
+.chunk p{margin-bottom:.45rem;color:var(--text);}
+.chunk p:last-child{margin-bottom:0;}
+.chunk p.t-items{color:var(--green);}
+.chunk p.t-exits{color:var(--blue);}
+.chunk p.t-system{color:var(--text-dim);font-style:italic;}
+.chunk p.t-error{color:#bf6a6a;}
+.chunk p.t-success{color:var(--gold-light);font-weight:bold;}
+.chunk p.t-score{color:var(--gold);}
+.chunk p.t-npc{color:var(--rose);font-style:italic;}
+.chunk hr{border:none;border-top:1px solid var(--border);margin:.5rem 0;}
+.cmd-sep{border-top:1px solid var(--border);margin-bottom:0.5rem;padding-top:0.6rem;}
+.you-said-label{font-size:0.75rem;color:var(--text-dim);font-weight:normal;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.15rem;}
+.you-said-text{color:var(--gold);font-size:0.95rem;margin-bottom:0.4rem;}
+.i-said-label{font-size:0.75rem;color:var(--text-dim);font-weight:normal;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.3rem;}
+#sr-live{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;}
+#input-area{background:var(--surface);border:1px solid var(--border);border-top:1px solid var(--border);
+  padding:.75rem 1rem;display:flex;align-items:center;gap:.5rem;}
+#input-area:focus-within{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);}
+#prompt-sym{color:var(--gold);flex-shrink:0;}
+#cmd-input{flex:1;background:transparent;border:none;outline:none;
+  color:var(--text);font-family:var(--font);font-size:1rem;caret-color:var(--gold);}
+#cmd-submit{background:transparent;border:1px solid var(--border);color:var(--text-dim);
+  font-family:var(--font);font-size:.85rem;padding:.3rem .75rem;cursor:pointer;border-radius:2px;}
+#cmd-submit:hover{color:var(--text);border-color:var(--gold);}
+#cmd-submit:focus{outline:2px solid var(--focus);outline-offset:2px;}
+#quick-bar{background:var(--bg);border:1px solid var(--border);border-top:none;
+  padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;}
+#quick-label{font-size:.75rem;color:var(--text-dim);flex-shrink:0;margin-right:.25rem;}
+.qbtn{background:transparent;border:1px solid var(--border);color:var(--text-dim);
+  font-family:var(--font);font-size:.75rem;padding:.2rem .6rem;cursor:pointer;border-radius:2px;}
+.qbtn:hover{color:var(--text);border-color:var(--gold);}
+.qbtn:focus{outline:2px solid var(--focus);outline-offset:2px;color:var(--text);}
+#kb-hints{font-size:.75rem;color:var(--text-dim);padding:.5rem 1rem;
+  border:1px solid var(--border);border-top:none;background:var(--bg);}
+kbd{font-family:var(--font);background:#1e1a15;border:1px solid var(--border);
+  border-radius:2px;padding:0 4px;font-size:.75rem;}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#cmd-input">Skip to command input</a>
+<div id="game-wrapper" role="application" aria-label="The Crooked Crown text adventure">
+  <header role="banner">
+    <h1>The Crooked Crown</h1>
+    <p id="subtitle">A text adventure. Type HELP for commands, or use the quick buttons below. Progress saves automatically.</p>
+  </header>
+  <div id="status-bar" role="status" aria-label="Game status" aria-live="off">
+    <span>Location: <strong id="s-loc">-</strong></span>
+    <span>Bells in: <strong id="s-clock">the hour</strong></span>
+    <span>Turns: <strong id="s-turns">0</strong></span>
+    <span>Score: <strong id="s-score">0 / 180</strong></span>
+  </div>
+  <main id="output-region" tabindex="-1" aria-label="Game transcript"></main>
+  <div id="sr-live" aria-live="polite" aria-atomic="true" aria-label="Game output"> </div>
+  <div id="input-area">
+    <span id="prompt-sym" aria-hidden="true">&gt;</span>
+    <input id="cmd-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label=" "/>
+    <button id="cmd-submit" aria-label="Submit command">Enter</button>
+  </div>
+  <div id="quick-bar" role="toolbar" aria-label="Quick commands">
+    <span id="quick-label">Quick:</span>
+    <button class="qbtn" onclick="quickCmd('look')" aria-label="Look around">Look</button>
+    <button class="qbtn" onclick="quickCmd('inventory')" aria-label="Show inventory">Inventory</button>
+    <button class="qbtn" onclick="quickCmd('exits')" aria-label="List exits">Exits</button>
+    <button class="qbtn" onclick="quickCmd('repeat')" aria-label="Repeat last output">Repeat</button>
+    <button class="qbtn" onclick="quickCmd('help')" aria-label="Show help">Help</button>
+    <button class="qbtn" onclick="quickCmd('hint')" aria-label="Get a hint">Hint</button>
+    <button class="qbtn" onclick="quickCmd('restart')" aria-label="Restart game">Restart</button>
+  </div>
+  <p id="kb-hints" aria-hidden="true">
+    <kbd>Enter</kbd> to submit &nbsp;&middot;&nbsp;
+    <kbd>&uarr;</kbd><kbd>&darr;</kbd> recall commands &nbsp;&middot;&nbsp;
+    <kbd>Tab</kbd> between controls
+  </p>
+</div>
+<script>
+"use strict";
+function rnd(a){return a[Math.floor(Math.random()*a.length)];}
+function inc(s,t){return s.toLowerCase().includes(t.toLowerCase());}
+function wrd(s){var ws=[].slice.call(arguments,1);return ws.some(function(w){return new RegExp('\\b'+w+'\\b','i').test(s);});}
+function norm(s){return s.toLowerCase().replace(/['’]/g,"'").replace(/\s+/g,' ').trim();}
+
+const ITEMS={
+  /* ── STARTING INVENTORY ── */
+  ring_of_keys:{name:'ring of useless keys',art:'a',inv:true,
+    desc:`Your badge of office as Under-Steward: a great iron ring of keys, not one of which opens anything anybody cares about. The wine cellar, yes. The good wine cellar, no. A cupboard of last winter's turnips, absolutely. It is the perfect symbol of your station - much jangling, little power - and you would be lost without it, in the sense that you would have nothing to fiddle with when nervous.`,
+    use_resp:`You try the keys, hopefully, on the nearest important lock. None of them fit. None of them ever fit. That is the entire tragedy of your career, rendered in iron.`},
+  tallow_candle:{name:'stub of tallow candle',art:'a',inv:true,
+    desc:`A stub of tallow candle, greasy to the touch and smelling faintly of the sheep it used to be. Unlit, it is a small sad thumb of fat. Lit - and you do have the means, a steward always does - it would push back the dark in some low and windowless place. Worth remembering, that.`,
+    use_resp:`You could light the candle, but there's light enough here to see your own poor decisions. Save it for somewhere properly dark.`},
+  manchet_loaf:{name:'half-eaten manchet loaf',art:'a',inv:true,
+    desc:`Half a manchet - the fine white bread reserved for the high table, of which you filched a portion at dawn on the entirely reasonable grounds that you were about to have a very trying day. It is going stale in the manner of all bread that is carried about in a pocket for moral support. You suspect it may yet prove useful, though you cannot imagine how, and neither, frankly, can the bread.`,
+    use_resp:`You gnaw a corner of the manchet for courage. It is stale and you are still frightened, but you are now a frightened man with crumbs on his front, which is somehow worse.`},
+  wax_tablet:{name:'wax writing-tablet',art:'a',inv:true,
+    desc:()=>`A hinged wooden writing-tablet filled with dark wax, and a bone stylus to scratch upon it - the Under-Steward's constant companion, for the noting-down of things other people will later deny saying. ${G.flags.copied_ledger?'Scratched into the wax now, in your careful hand, is the gate-ward\'s fatal ledger-line: "One crown, out. One sugar crown, in. By Seneschal\'s hand." The whole morning\'s disgrace, in eleven words.':'The wax is smooth and blank, awaiting the day\'s inevitable catalogue of blame.'}`,
+    use_resp:`You could write something down, but a steward writes down what he SEES. Find something worth recording first.`},
+  /* ── LINCHPIN SUB-CHAIN: the three guild tokens → the guild seal ── */
+  cooks_seal:{name:'dab of sealing-wax',art:'a',room:null,
+    desc:`A soft dab of the castle's green sealing-wax, still warm, pressed with the Grelling swan. Cook Agnes gave it up in exchange for a small kindness, muttering that the goldsmith "knows this mark and knows what it means: castle business, no questions." One of three things you'll need to make the goldsmith take you seriously.`},
+  ledger_line:{name:'copied ledger-line',art:'a',room:null,
+    desc:`A strip of vellum on which Gate-ward Hob, with enormous reluctance and a great deal of throat-clearing, has copied out one line from his gate-book: the entry recording what went out of the castle this morning, and in whose name. He would not let you keep the ledger itself ("the ledger never leaves the gate, not for the King himself"), but this copy, he agreed, "you never had off me."`},
+  pawn_ticket:{name:'greasy pawn-ticket',art:'a',room:null,
+    desc:`A greasy scrap from the back room of the Drowned Rat, where things are wagered that oughtn't be. It records, in the potboy's laborious hand, one "large red stone, garnet by the look, held against the goldsmith's debt - to be redeemed or forfeit by Michaelmas." The goldsmith, it seems, has been gambling with more than his own money.`},
+  guild_seal:{name:'goldsmiths\' guild seal',art:'a',room:null,
+    desc:`The three tokens, assembled into one argument: the castle's wax swan (this is official), the ledger-line (this is provable), and the pawn-ticket (this is YOUR fault, Master Orfevre). Held together they are less an object than a threat wearing a smile. The goldsmith will not be able to pretend, when you show him this, that he doesn't know exactly what you mean.`},
+  /* ── THREAD OBJECTS ── */
+  paste_garnet:{name:'false garnet',art:'a',room:null,
+    desc:`A great red stone, convincing from the back of the hall and laughable from the front - coloured glass, paste, a fairground jewel. This is what the goldsmith set into the crown in place of the real garnet, hoping nobody would look closely before he could redeem the true one. Somebody always looks closely. It is usually you.`},
+  true_garnet:{name:'true garnet',art:'the',room:null,
+    desc:`The real thing at last: a garnet the size of a quail's egg, dark as old wine and warm as guilt when you hold it to the light. Redeemed from the alehouse pawn, it belongs in the front of the Crown of Grelling, and nowhere else, and certainly not on a dice table. It seems astonished to be respectable again.`},
+  the_crown:{name:'Crown of Grelling',art:'the',room:null,
+    desc:()=>`The Crown of Grelling: a circlet of old gold, thin as a promise and twice as bent, worn by seven generations of Grellings and dropped by at least three of them. ${G.flags.crown_mended?'The true garnet burns in the front of it now, deep and honest. It is ready for a head, which is more than can be said for most of the people in this castle.':'The front setting holds a laughable paste stone where the great garnet should be. Until the true stone is back in it, this is not a crown - it is an accusation with a rim.'}`},
+  sugar_crown:{name:'sugar subtlety',art:'a',room:null,
+    desc:`Cook Agnes's masterpiece: a crown moulded entirely from spun sugar and gum, glittering with gold leaf and pastry-cook ambition, meant to sit before the King as the feast's grand "subtlety". It is, at a glance and in poor light, alarmingly convincing - which is precisely how it ended up standing in for the real crown on the reliquary cushion this morning while the real one was away being meddled with. It is also, being sugar, slowly and tragically beginning to lean.`},
+  garnet_coin:{name:'redemption fee',art:'a',room:null,
+    desc:`A small purse of coin - the price of getting the true garnet back out of pawn. Not the castle's money (you'd never dare) but the goldsmith's own, surrendered with a whimper once you'd made it clear the alternative was the Gate-ward, the sheriff, and a public accounting. Money that guilty has a particular weight to it.`},
+  /* ── KINDNESS-RELATED ITEMS (the optional mercies) ── */
+  alms_bread:{name:'dole of bread',art:'a',room:null,
+    desc:`A dole of coarse almonry bread, meant for the castle's poor. Small, dark, honest - the opposite of everything on the high table. It would mean nothing to a King and everything to someone who hasn't eaten.`},
+  /* ── FIXED SCENERY: GREAT HALL ── */
+  high_table:{name:'high table',art:'the',room:'great_hall',fixed:true,
+    desc:()=>`The high table, dressed for a coronation feast that may or may not happen: white napery, the good salt in its silver ship, and - set at the centre where all eyes will fall - ${G.flags.knows_sugar?'Cook Agnes\'s sugar subtlety, the false crown, quietly subsiding under its own sweetness. To think the whole castle bowed to a pudding this morning.':'the Crown of Grelling, gleaming on a cushion of red velvet. Odd. You\'d have sworn the crown was locked in the reliquary. You should look at it closely.'}`,
+    take_resp:`The high table seats the King. You are not going to carry it off under your arm, whatever the day has done to your judgement.`},
+  great_hearth:{name:'great hearth',art:'the',room:'great_hall',fixed:true,
+    desc:`A fireplace you could roast an ox in, and frequently do. Today it is cold and swept, laid ready but unlit, because the Seneschal in his wisdom decreed that a lit fire in June "suggests we are trying too hard." Carved into the lintel above it, the Grelling motto: TENEO QUOD TENEO - "I hold what I hold." Given that the family has just mislaid its own crown, this is either bravado or comedy.`,
+    take_resp:`You cannot take a fireplace. Even you, on your worst day, know this.`},
+  feast_banner:{name:'heraldic banners',art:'some',room:'great_hall',fixed:true,
+    desc:`The Grelling banners hang the length of the hall: the silver swan on green, repeated until it loses all meaning, as heraldry always does. One banner, near the door, has been hung upside down - a mistake nobody has dared correct because nobody can agree whose job it was, and so the swan has been drowning politely, head-down, since Tuesday.`,
+    take_resp:`Pulling down a banner on coronation morning is the sort of thing that ends a career even shorter than yours is going.`},
+  /* ── FIXED SCENERY: RELIQUARY ── */
+  velvet_cushion:{name:'velvet cushion',art:'the',room:'reliquary',fixed:true,
+    desc:()=>`The red velvet cushion on which the Crown of Grelling has sat, under lock and relic, for a hundred years. It is sitting here now, in the reliquary, conspicuously EMPTY - and there, plain as a confession in the undisturbed dust around the dent, is the shape of something that was lifted away carefully, by someone who knew exactly what they were doing and wasn't in any hurry. ${G.flags.dust_read?'No thief in a panic leaves dust that tidy. This was an inside job done at leisure.':'You should look closer at that dust.'}`,
+    take_resp:`The cushion stays. It is the only thing in this room doing its job today.`},
+  reliquary_lock:{name:'reliquary lock',art:'the',room:'reliquary',fixed:true,
+    desc:()=>`The great lock on the reliquary door - and here is the thing that turns your stomach: it isn't broken. Not forced, not picked, not scratched. It was OPENED, with a key, by someone who had one. ${G.flags.dust_read?'There are exactly two keys to this room. Yours (useless, you checked) and the Seneschal\'s.':'Very few people in this castle hold a key to this room. You should think about who.'}`,
+    take_resp:`The lock is set in a foot of Grelling stone. It is going nowhere, which is more than you can say for the crown it was meant to guard.`},
+  saints_relics:{name:'saints\' relics',art:'some',room:'reliquary',fixed:true,
+    desc:`The lesser treasures of Grelling, arranged in the reliquary with more piety than plausibility: a finger-bone of Saint Cuthwold (or a sheep; the label is worn), a phial of the Blessed Tears (topped up, you happen to know, from the rain-butt), and a splinter of the True Manger that is very obviously part of a broken stool. The castle's faith in these is total and its evidence is nil, which is, on reflection, how faith tends to work.`,
+    take_resp:`You leave the relics be. Whatever they actually are, the wrath attached to moving them is entirely real.`},
+  /* ── FIXED SCENERY: SOLAR ── */
+  sick_bed:{name:'Seneschal\'s bed',art:'the',room:'solar',fixed:true,
+    desc:`A great curtained bed, and in it Seneschal Barrow, propped on bolsters, performing illness with the commitment of a man who has decided that being ill is safer than being available. A cool cloth sits on his brow at a carefully arranged angle. He is about as convincingly dying as the sugar crown is convincingly gold.`,
+    take_resp:`You are not carrying off the Seneschal, bed and all, however tempting the morning has made it.`},
+  writing_desk:{name:'writing desk',art:'a',room:'solar',fixed:true,
+    desc:()=>`Barrow's writing desk, its lid up, its papers in the too-perfect order of a man who has been tidying to avoid thinking. Household accounts, a half-written letter to the Archbishop's secretary ("...regret that owing to the Seneschal's sudden indisposition...") and, ${G.flags.found_receipt?'the thing you already lifted from it: the goldsmith\'s receipt.':'tucked under the blotter where a guiltier man would have burned it, a folded receipt bearing the goldsmith\'s mark. You should read that.'}`,
+    take_resp:`The desk is oak and older than you. You'll take what's ON it, perhaps, but not the desk itself.`},
+  goldsmith_receipt:{name:'goldsmith\'s receipt',art:'a',room:'solar',hidden:true,
+    desc:`A receipt in Master Orfevre's flowing hand: "Received of the Seneschal of Grelling, one crown, for the re-setting of one loose garnet, to be returned before the coronation. Discretion assured." Dated three days ago. So the crown didn't vanish - it was carried out of its own reliquary, by the Seneschal, to have a wobbly stone fixed on the quiet, so the Archbishop wouldn't see the old family jewel was coming loose. Pride. The whole disaster is pride.`},
+  /* ── FIXED SCENERY: CHAPEL ── */
+  hagioscope:{name:'squint',art:'a',room:'chapel',fixed:true,
+    desc:()=>`A hagioscope - a "squint" - an angled slot cut through the thick chapel wall so that lepers and lesser folk, forbidden the nave, might still glimpse the raising of the Host. ${G.flags.used_squint?'You have already put your eye to it. Its narrow view runs, by long-dead accident of building, clean across the reliquary door - which is how you know the almoner saw who came and went this morning.':'It is angled oddly. You wonder what, exactly, it lets you see. Put your eye to it.'}`,
+    take_resp:`The squint is a hole in a wall. There is nothing to take but a draught.`},
+  altar:{name:'chapel altar',art:'the',room:'chapel',fixed:true,
+    desc:`The chapel altar, dressed for the coronation blessing in cloth-of-gold that has seen better centuries. Upon it wait the ampulla of holy oil and an empty cushion of honour where, in about an hour, a crown is supposed to be laid before it is set on a royal head. The empty cushion has an air of quiet menace, like a place set at dinner for a guest everyone hopes will not come.`,
+    take_resp:`One does not pocket the furniture of an altar an hour before a coronation. Even the day has limits.`},
+  chapel_candles:{name:'votive candles',art:'some',room:'chapel',fixed:true,
+    desc:`A rack of votive candles, most guttering, a few freshly lit - by the chaplain, presumably, who has been praying with the sincerity of a man whose entire event may collapse before noon. One candle has been lit and left before the shabby little shrine of Saint Wilgefortis, patron of women who want rid of unwanted husbands, which is an interesting choice for whoever lit it, and you decide it is none of your business.`,
+    take_resp:`Stealing votive candles is precisely the sort of small damnation you don't have time to arrange today.`},
+  /* ── FIXED SCENERY: BATTLEMENTS ── */
+  garderobe:{name:'garderobe',art:'the',room:'battlements',fixed:true,
+    desc:`A garderobe - a stone privy set into the wall, which discharges, with medieval honesty, straight down the outer face of the castle into the ditch far below. The castle's opinion of the town beyond its walls has always been complicated, and this is where that opinion is expressed most directly and least deniably. A draught comes up it that would strip paint. You do not linger.`,
+    take_resp:`Absolutely not. There is no version of this day in which you take the garderobe.`},
+  murder_holes:{name:'the view',art:'the',room:'battlements',fixed:true,
+    desc:`From the battlements the whole small kingdom of Grelling lays itself out below: the huddle of the guild-town outside the walls, smoke from the goldsmith's furnace and the alehouse chimney, the market cross where the crowd is already gathering for a coronation nobody yet knows is missing its crown. From up here it all looks manageable. It always does, from up here. That is the trap of battlements.`,
+    take_resp:`You cannot take a view. People have tried - it's called landscape painting - and it never quite works.`},
+  /* ── FIXED SCENERY: KITCHENS ── */
+  cook_spit:{name:'roasting spit',art:'a',room:'kitchens',fixed:true,
+    desc:`A great roasting spit turned by a spit-dog trotting endlessly in a wheel on the wall - a small, grave, bandy-legged hound named, according to the boy, "Aldous", who has turned meat for this castle his whole life and regards the coronation with the profound indifference of the truly employed. On the spit, a swan re-dressed in its own feathers eyes the room with post-mortem disapproval.`,
+    take_resp:`The spit is red-hot at one end and load-bearing to Cook Agnes's entire universe at the other. Hands off.`},
+  subtlety_bench:{name:'pastry bench',art:'the',room:'kitchens',fixed:true,
+    desc:()=>`The pastry bench, dusted white with flour and sugar, where Cook Agnes performs the small miracles that get eaten in seconds and remembered for years. ${G.flags.knows_sugar?'The mould for her sugar crown still sits here, sticky and telling. She made TWO, of course - one for the feast, one that went walking. No wonder the reliquary "crown" looked a little sweet this morning.':'There is a crown-shaped mould here, and a great deal of spun sugar, and the distinct sense that something has been made here recently that oughtn\'t to have left the kitchen.'}`,
+    take_resp:`Move Cook Agnes's bench and you'll be the subtlety. She's told you as much, with a boning knife for punctuation.`},
+  salt_cellar:{name:'great salt',art:'the',room:'kitchens',fixed:true,
+    desc:`The great salt: a silver ship a foot long, holding the household's salt, and the invisible line at table across which the important sit "above" and the rest sit "below". You have sat below it your whole life. You know its geography the way a sailor knows a coast. It is, you reflect, a lot of silver spent entirely on reminding people where they stand.`,
+    take_resp:`The great salt is worth more than you are, a fact the household never tires of demonstrating. You leave it exactly where it outranks you.`},
+  /* ── FIXED SCENERY: CELLARS ── */
+  wine_casks:{name:'wine casks',art:'some',room:'cellars',fixed:true,
+    desc:`Rank upon rank of casks: the coronation ale, the good Gascon wine, and one barrel marked with a chalk skull that everyone agrees is "the Seneschal's private stock" and nobody dares broach. The cellar is the castle's true heart - cool, dark, and full of things people would rather not account for. You feel oddly at home.`,
+    take_resp:`A full cask weighs more than you do and holds better wine than you'll ever be offered. You leave it to its betters.`},
+  cellar_drain:{name:'cellar drain',art:'a',room:'cellars',fixed:true,
+    desc:()=>`A stone drain in the cellar floor, iron-grated, through which the castle's spillage runs down and out under the wall to the town ditch. ${G.flags.cellar_lit?'By your candle-light you can see it clearly now: the grate has been lifted recently, its bed of grime scraped where something - or someone - passed through. A person of no great size could go down here and come up in the town, unseen by any gate. Interesting.':'It is too dark down here to make out much. If only you had a light.'}`,
+    take_resp:`The drain is a hole in the floor with a grate on it. Taking it would only make the flooding worse.`},
+  chalk_barrel:{name:'skull-marked barrel',art:'a',room:'cellars',fixed:true,
+    desc:`The barrel with the chalk skull - the Seneschal's "private stock". A knowing tap suggests it is, in fact, half empty, and a sniff at the bung suggests its contents are less "rare Gascon vintage" than "the cooking wine, decanted and lied about". Barrow has been watering the household's wine and hoarding the difference for years. It is the pettiest secret you have uncovered today and somehow the one that makes you like him more.`,
+    take_resp:`You leave the Seneschal his sad little barrel of fortified deniability. Everyone's entitled to one lie they think nobody knows.`},
+  /* ── FIXED SCENERY: GATEHOUSE ── */
+  gate_ledger:{name:'gate-book',art:'the',room:'gatehouse',fixed:true,
+    desc:()=>`The gate-book: Hob's great ledger, in which every soul and sack that passes the gate is recorded in his cramped, incorruptible hand. It is the one honest document in Grelling, which is why everyone finds Hob so tiring. ${G.flags.copied_ledger?'You have your copy of the fatal line. The ledger itself, as Hob reminded you eleven times, never leaves the gate.':'Somewhere in today\'s entries is the record of the crown leaving - if you can get Hob to let you see it. He won\'t let it off the desk, mind.'}`,
+    take_resp:`"The ledger never leaves the gate," says Hob, before your hand is halfway to it. "Not for the King. Not for you. Especially not for you."`},
+  portcullis:{name:'portcullis',art:'the',room:'gatehouse',fixed:true,
+    desc:`The great iron portcullis, raised for the coronation crowds, its teeth hanging overhead like a threat the castle is too polite to finish. The winch that holds it is secured by a pin Hob checks obsessively, having once, as an apprentice, been present when a portcullis came down on a fishmonger. He does not speak of the fishmonger. His thoroughness dates from that day.`,
+    take_resp:`The portcullis weighs as much as a cottage and would object to being taken in ways you would not survive.`},
+  murder_hole_gate:{name:'murder-holes',art:'some',room:'gatehouse',fixed:true,
+    desc:`Holes in the vault of the gate-passage above your head, through which, in less festive times, boiling things were poured on unwelcome guests. Today they let down only pigeon droppings and a thin coronation drizzle. Hob calls them "the honesty holes", on the grounds that they encourage visitors to be forthright about their business. Nobody is sure if he is joking. Hob is never sure if he is joking either.`,
+    take_resp:`The murder-holes are part of the ceiling and, unlike much of the ceiling, doing their job. Leave them.`},
+  /* ── FIXED SCENERY: MARKET CROSS ── */
+  pillory:{name:'pillory',art:'the',room:'market_cross',fixed:true,
+    desc:`The town pillory, empty at present, its worn hand-holes and head-hole polished by a long parade of short-weight bakers and blasphemers. A sign nailed above it reads "FOR THE CORRECTION OF ROGUES", which the town treats less as a warning than as a suggestion box. Someone has left a single sad turnip balanced on top, either as decoration or in readiness. This is the medieval town-crier's comment section, and you are looking at it.`,
+    take_resp:`Taking the pillory would deprive the town of its favourite entertainment and land you in it. No.`},
+  market_stalls:{name:'market stalls',art:'the',room:'market_cross',fixed:true,
+    desc:`The stalls of the guild-town, crammed into the square below the walls: a pie-seller whose wares are best not investigated ("MEAT PIES - VARIOUS - DON'T ASK, DON'T TELL"), a scrivener writing love-letters and denunciations at the same low price, a relic-seller doing brisk trade in splinters of the True Cross sufficient, collectively, to rebuild the Ark. Coronation day is good for business, whatever the business.`,
+    take_resp:`The stallholders guard their goods like dragons and would raise a hue and cry before you'd pocketed a single dubious pie.`},
+  proclamation:{name:'proclamation board',art:'a',room:'market_cross',fixed:true,
+    desc:`A board where the castle's proclamations are nailed for a town that mostly can't read them, which is rather the point. Today's, freshly hammered up, announces the coronation "at the striking of the noon bells" in letters of great confidence. Beneath it, some wit has chalked: "IF THEY CAN FIND THE HAT." News, in a town this size, travels faster than stewards.`,
+    take_resp:`Tearing down a royal proclamation is treason on a slow day and lunacy on this one. You leave it nailed.`},
+  /* ── FIXED SCENERY: GOLDSMITH'S ── */
+  goldsmith_furnace:{name:'furnace',art:'the',room:'goldsmith',fixed:true,
+    desc:`The goldsmith's furnace, roaring even on coronation morning, because gold does not observe holidays. Crucibles of it glow at the fire's heart. It is the one place in the guild-town where a thing might be quietly, permanently un-made - melted down past all recognising - which is a thought that puts a certain complexion on a missing crown, and you can see by Master Orfevre's face that he knows you're having it.`,
+    take_resp:`The furnace is a stone throat full of fire. You keep a respectful distance, as does everyone with the sense they were born with.`},
+  goldsmith_bench:{name:'goldsmith\'s bench',art:'the',room:'goldsmith',fixed:true,
+    desc:()=>`Orfevre's workbench, a glittering chaos of gravers, tiny hammers, and the leather apron-skirt slung below to catch filings of gold worth more than a peasant's year. ${G.flags.knows_paste?'Set out on it, damningly, are the goldsmith\'s tools for cutting paste-glass to look like gems, and a little tray of "garnets" that are nothing of the kind.':'Amid the tools, something catches your eye - a small tray of red stones that are not quite as red, from certain angles, as red stones ought to be.'}`,
+    take_resp:`Master Orfevre puts a soft hand over his tools. "Please. A craftsman's bench is his soul. Also there are things on it that would take your finger off."`},
+  scale_and_weights:{name:'goldsmith\'s scales',art:'a',room:'goldsmith',fixed:true,
+    desc:`A beautiful little balance for weighing precious metal, with a nested set of brass weights - and, if you know where to look (you are a steward; you always look), one weight filed a hair light, so that everything Orfevre buys weighs a touch less than he pays for and everything he sells weighs a touch more than it should. Even his cheating is elegant. You almost admire it. Almost.`,
+    take_resp:`The scales are the goldsmith's livelihood, honest end and dishonest end alike. He'd sooner part with a hand.`},
+  /* ── FIXED SCENERY: ALEHOUSE ── */
+  ale_barrels:{name:'ale-house bar',art:'the',room:'alehouse',fixed:true,
+    desc:`The bar of the Drowned Rat: a plank across two barrels, sticky with a century of spillage, presided over by an ale-wife who has heard every secret in Grelling twice and sold most of them back at a markup. A bush on a pole hangs outside to show ale is brewed within - the only sign a town that can't read still understands. The place smells of hops, woodsmoke, and consequences.`,
+    take_resp:`The ale-wife's glare alone would stop a charging boar. You take nothing from behind her bar and live.`},
+  dice_table:{name:'dice table',art:'the',room:'alehouse',fixed:true,
+    desc:()=>`The back-room table where the guild-town's more optimistic residents lose their livelihoods to a pair of dice and a potboy with a suspiciously good memory. ${G.flags.pawn_found?'This is where the goldsmith gambled away the castle\'s true garnet - wagered it, lost it, and had it "held against his debt" like any common tapster\'s cloak. The most valuable stone in Grelling, riding on a throw of the bones.':'The floor here is worn where fortunes have changed hands. You get the sense that things wagered here don\'t always belong to the people wagering them.'}`,
+    take_resp:`The dice table is nailed down - a wise precaution in an establishment like this - and watched by hard men who take an interest in furniture.`},
+  minstrel_lute:{name:'battered lute',art:'a',room:'alehouse',fixed:true,
+    desc:`A battered lute leaning against the settle, property of the alehouse minstrel, a maudlin fellow who knows nine hundred verses of "The Wife of Usher's Well" and will perform all of them at the slightest encouragement or none. Two strings are broken, which has improved his repertoire by roughly a third. It is the saddest instrument you have ever seen, and it has made its peace with that.`,
+    take_resp:`Take a minstrel's lute and you'll never hear the end of it - literally; he'll compose a lament about the theft on the spot and follow you home singing it.`},
+  /* ── FIXED SCENERY: ALMONRY ── */
+  alms_window:{name:'dole-window',art:'a',room:'almonry',fixed:true,
+    desc:`The dole-window of the almonry, a low hatch through which the castle's charity is handed out to the town's poor: bread, broken meats, the leavings of a table that throws away more than most families see. A queue forms here every dawn. The almoner keeps a tally of who comes, which is either Christian care or careful surveillance, depending on how cynical the morning has made you. By now: quite.`,
+    take_resp:`The dole-window belongs to the poor of Grelling. You've taken enough that wasn't yours to think about lately; you leave them their hatch.`},
+  leper_squint:{name:'leper-squint',art:'a',room:'almonry',fixed:true,
+    desc:()=>`A second squint, here in the almonry wall, twin to the chapel's - angled so the almoner might watch both the dole-queue and, by the same long accident of building, the door of the reliquary across the inner court. ${G.flags.almoner_confided?'It is, the almoner admits, an excellent place to see everything and be seen by no one. Which is exactly why someone chose it to hide in.':'Whoever sits at this squint can see a great deal of the castle without being seen themselves. You wonder who knows that.'}`,
+    take_resp:`Another hole in another wall. The castle is more holes than wall, when you count them. You take none of them.`},
+  alms_chest:{name:'alms chest',art:'an',room:'almonry',fixed:true,
+    desc:`A great iron-bound chest with three locks, requiring three key-holders to open it together - a precaution against any one almoner's charity flowing in the wrong direction. Today it stands slightly ajar, all three locks undone, which either means all three holders are present (they are not) or that someone with a talent for locks has been at it. Given the morning you're having, you know which way to bet.`,
+    take_resp:`Three locks, and heavy as sin. The alms chest stays; only its contents ever move, and usually in the wrong direction.`},
+};
+
+/* ── ROOMS ── (three zones: the keep, the undercroft, the guild-town) */
+const ROOMS={
+  great_hall:{
+    name:'The Great Hall',
+    desc_l:()=>`The Great Hall of Castle Grelling, dressed within an inch of its life for a coronation. Trestle and high table groan under white napery; the swan banners hang the length of the walls; and cold morning light falls through the high windows onto flagstones scrubbed to within a memory of themselves.\n\nIt should be a scene of triumph. It is, in fact, a scene of very well-disguised panic, because you - Wyn Tolliver, Under-Steward, the man who gets blamed - happen to know that the crown which is meant to be crowned onto a royal head at noon has gone missing from its locked reliquary, and that in about an hour the Archbishop will arrive expecting to find it.\n\nDoors and stairs lead off in all the directions a castle offers: up to the Seneschal's solar, north to the reliquary, east to the chapel, down to the kitchens, and south, out through the gatehouse, to the guild-town.`,
+    desc_s:`The Great Hall, dressed for a coronation nobody's sure will happen. Ways lead up to the solar, north to the reliquary, east to the chapel, down to the kitchens, and south to the gatehouse.`,
+    exits:{
+      north:'reliquary',n:'reliquary',reliquary:'reliquary','to reliquary':'reliquary',
+      up:'solar',u:'solar',solar:'solar','the solar':'solar','up to solar':'solar','seneschal':'solar','solar stair':'solar',
+      east:'chapel',e:'chapel',chapel:'chapel','to chapel':'chapel',
+      down:'kitchens',d:'kitchens',kitchens:'kitchens',kitchen:'kitchens','to kitchens':'kitchens','down to kitchens':'kitchens',
+      south:'gatehouse',s:'gatehouse',gatehouse:'gatehouse','to gatehouse':'gatehouse','the gate':'gatehouse',gate:'gatehouse'
+    },
+    feats:{
+      'high table':()=>typeof ITEMS.high_table.desc==='function'?ITEMS.high_table.desc():ITEMS.high_table.desc,
+      table:()=>typeof ITEMS.high_table.desc==='function'?ITEMS.high_table.desc():ITEMS.high_table.desc,
+      crown:()=>G.flags.knows_sugar?`The "crown" on the high table is Cook Agnes\'s sugar subtlety - a fake, and beginning to droop. The real crown is still out in the world, being a great deal more trouble.`:`The Crown of Grelling on the high table, gleaming on its cushion. Wait - the crown is supposed to be in the LOCKED reliquary, not out here on the feast table. Look at it CLOSELY; something is wrong.`,
+      hearth:()=>typeof ITEMS.great_hearth.desc==='function'?ITEMS.great_hearth.desc():ITEMS.great_hearth.desc,
+      fireplace:()=>typeof ITEMS.great_hearth.desc==='function'?ITEMS.great_hearth.desc():ITEMS.great_hearth.desc,
+      motto:`Carved above the hearth: TENEO QUOD TENEO - "I hold what I hold." The Grellings have held this castle six hundred years and have just, this very morning, failed to hold onto a hat. History is not without a sense of humour; it is merely without mercy.`,
+      banner:()=>typeof ITEMS.feast_banner.desc==='function'?ITEMS.feast_banner.desc():ITEMS.feast_banner.desc,
+      banners:()=>typeof ITEMS.feast_banner.desc==='function'?ITEMS.feast_banner.desc():ITEMS.feast_banner.desc,
+      salt:`The good salt sits ready on the high table in its silver ship. You have spent your whole life on the wrong side of it. Today, oddly, you are the only man in Grelling who knows where the crown is - or rather, isn't - which is a kind of standing the salt has never granted you.`,
+      windows:`High windows of good glass, a Grelling extravagance. Through them the inner court, the chapel roof, and - if you press your cheek to the cold pane - the queue already forming at the almonry, and beyond the walls the smoke of the town waking up to a holiday it doesn't yet know is doomed.`
+    },
+    npcs:[]
+  },
+  reliquary:{
+    name:'The Reliquary',
+    desc_l:`A small cold stone chamber off the hall, where Grelling keeps its holy things and, until this morning, its crown. It smells of dust, wax, and old incense. A single shaft of light falls, with what feels like deliberate cruelty, onto an empty velvet cushion.\n\nThis is the scene of the crime - if crime is even the word, which you are beginning to doubt. The great door was locked when you found it. The lock is not broken. And the crown is simply, impossibly, gone.`,
+    desc_s:`The cold reliquary. An empty cushion, an unbroken lock, and a great deal to think about. The hall is south.`,
+    exits:{south:'great_hall',s:'great_hall',hall:'great_hall','great hall':'great_hall','to hall':'great_hall',out:'great_hall',back:'great_hall'},
+    feats:{
+      cushion:()=>typeof ITEMS.velvet_cushion.desc==='function'?ITEMS.velvet_cushion.desc():ITEMS.velvet_cushion.desc,
+      dust:()=>typeof ITEMS.velvet_cushion.desc==='function'?ITEMS.velvet_cushion.desc():ITEMS.velvet_cushion.desc,
+      lock:()=>typeof ITEMS.reliquary_lock.desc==='function'?ITEMS.reliquary_lock.desc():ITEMS.reliquary_lock.desc,
+      door:()=>typeof ITEMS.reliquary_lock.desc==='function'?ITEMS.reliquary_lock.desc():ITEMS.reliquary_lock.desc,
+      relics:()=>typeof ITEMS.saints_relics.desc==='function'?ITEMS.saints_relics.desc():ITEMS.saints_relics.desc,
+      'saints relics':()=>typeof ITEMS.saints_relics.desc==='function'?ITEMS.saints_relics.desc():ITEMS.saints_relics.desc,
+      incense:`A cold censer hangs in the corner. Nobody has swung it since the last saint's day, and it holds only grey ash and the ghost of frankincense. It has witnessed the whole affair and, being a censer, has said nothing, which is more than can be said for the almoner.`
+    },
+    npcs:[]
+  },
+  solar:{
+    name:'The Solar',
+    desc_l:()=>`The Seneschal's solar, the warm private chamber at the top of the hall stair, hung with faded tapestries of a hunt in which the stag is clearly winning. It should be the calm centre of the castle's whole machinery.\n\nInstead it is a sickroom. Seneschal Barrow - the man who has run Grelling for thirty years, who taught you your letters and most of your cynicism - lies in the great curtained bed, "taken ill" with a suddenness that arrived at precisely the same hour as the news about the crown. He watches you from under the cool cloth with one wary, un-ill eye.`,
+    desc_s:`The Seneschal's solar. Barrow "convalesces" in the great bed, watching you warily. The hall is down.`,
+    exits:{down:'great_hall',d:'great_hall',hall:'great_hall','great hall':'great_hall','to hall':'great_hall',out:'great_hall',back:'great_hall',stair:'great_hall','down stair':'great_hall'},
+    feats:{
+      bed:()=>typeof ITEMS.sick_bed.desc==='function'?ITEMS.sick_bed.desc():ITEMS.sick_bed.desc,
+      desk:()=>typeof ITEMS.writing_desk.desc==='function'?ITEMS.writing_desk.desc():ITEMS.writing_desk.desc,
+      'writing desk':()=>typeof ITEMS.writing_desk.desc==='function'?ITEMS.writing_desk.desc():ITEMS.writing_desk.desc,
+      papers:()=>typeof ITEMS.writing_desk.desc==='function'?ITEMS.writing_desk.desc():ITEMS.writing_desk.desc,
+      receipt:()=>G.flags.found_receipt?(typeof ITEMS.goldsmith_receipt.desc==='function'?ITEMS.goldsmith_receipt.desc():ITEMS.goldsmith_receipt.desc):`Something is tucked under the blotter on the desk. You should EXAMINE THE DESK properly, or READ THE RECEIPT.`,
+      tapestry:`A hunting tapestry, moth-eaten, in which generations of Grelling needlewomen have depicted a stag comprehensively defeating a party of noblemen. It has hung here so long that nobody remembers it was meant to be the other way round. Barrow keeps it, he once told you, "to remind me that the quarry sometimes wins." You had thought it a joke. Today it seems more like a confession.`,
+      cloth:`The cool cloth on Barrow's brow, arranged at an angle of theatrical suffering. It is, you note, quite dry. A truly feverish man's cloth would need wringing. This one has been placed for an audience, and the audience is you.`
+    },
+    npcs:['barrow']
+  },
+  chapel:{
+    name:'The Chapel',
+    desc_l:`The castle chapel, narrow and high and cold, where the coronation blessing is to be given. Cloth-of-gold on the altar, candles guttering in the draught, and the particular hush of a room that has heard a great many desperate prayers and answered them at its own discretion.\n\nThe chaplain hovers near the altar, praying with the fervour of a man whose big day may be cancelled on account of missing headwear. Set into the thick north wall is an odd angled slot - a squint - through which the unworthy were once permitted to glimpse the Host.`,
+    desc_s:`The cold chapel. The chaplain frets by the altar; a squint is cut through the north wall. The hall is west; a stair winds up to the battlements.`,
+    exits:{
+      west:'great_hall',w:'great_hall',hall:'great_hall','great hall':'great_hall','to hall':'great_hall',out:'great_hall',back:'great_hall',
+      up:'battlements',u:'battlements',battlements:'battlements','the battlements':'battlements','battlement':'battlements','tower':'battlements','up stair':'battlements','tower stair':'battlements','climb':'battlements','climb stair':'battlements'
+    },
+    feats:{
+      squint:()=>typeof ITEMS.hagioscope.desc==='function'?ITEMS.hagioscope.desc():ITEMS.hagioscope.desc,
+      hagioscope:()=>typeof ITEMS.hagioscope.desc==='function'?ITEMS.hagioscope.desc():ITEMS.hagioscope.desc,
+      slot:()=>typeof ITEMS.hagioscope.desc==='function'?ITEMS.hagioscope.desc():ITEMS.hagioscope.desc,
+      altar:()=>typeof ITEMS.altar.desc==='function'?ITEMS.altar.desc():ITEMS.altar.desc,
+      candles:()=>typeof ITEMS.chapel_candles.desc==='function'?ITEMS.chapel_candles.desc():ITEMS.chapel_candles.desc,
+      candle:()=>typeof ITEMS.chapel_candles.desc==='function'?ITEMS.chapel_candles.desc():ITEMS.chapel_candles.desc,
+      shrine:`The shabby little shrine of Saint Wilgefortis in the corner - the bearded female saint, patron of women who wish to be freed of troublesome husbands. A fresh candle burns before her. Somebody in this castle has a wish, and it is not a coronation wish. You file this away, because you file everything away; it is the only weapon a steward has.`,
+      oil:`The ampulla of holy anointing oil waits on the altar, ready for the moment when the crown - if it is ever found - is set upon the royal brow. The chaplain guards it like a hen. It has been in the family for centuries and smells, disappointingly, of ordinary olive oil going slightly off.`
+    },
+    npcs:['chaplain']
+  },
+  battlements:{
+    name:'The Battlements',
+    desc_l:`The wind-scoured top of the wall, where the whole of Grelling spreads out beneath you: the inner court, the huddled roofs of the guild-town outside the walls, and the road along which, even now, a smudge of dust announces the Archbishop's approaching party. You have, by the look of it, rather less than an hour.\n\nA gargoyle leans out over the parapet - Grim, the castle folk call him, a carved stone devil who has watched four hundred years of Grelling scheming from this exact spot. Nearby, a garderobe offers the medieval castle's frankest opinion of the town below.`,
+    desc_s:`The windy battlements. Grim the gargoyle leans over the parapet; the town spreads out below; the Archbishop's dust grows on the road. The chapel stair goes down.`,
+    exits:{down:'chapel',d:'chapel',chapel:'chapel','to chapel':'chapel',out:'chapel',back:'chapel',stair:'chapel','down stair':'chapel','descend':'chapel'},
+    feats:{
+      view:()=>typeof ITEMS.murder_holes.desc==='function'?ITEMS.murder_holes.desc():ITEMS.murder_holes.desc,
+      town:()=>typeof ITEMS.murder_holes.desc==='function'?ITEMS.murder_holes.desc():ITEMS.murder_holes.desc,
+      garderobe:()=>typeof ITEMS.garderobe.desc==='function'?ITEMS.garderobe.desc():ITEMS.garderobe.desc,
+      privy:()=>typeof ITEMS.garderobe.desc==='function'?ITEMS.garderobe.desc():ITEMS.garderobe.desc,
+      gargoyle:()=>NPCS.grim.examine(),
+      grim:()=>NPCS.grim.examine(),
+      road:`The road from the south, along which a party of horsemen and one very tall mitre are making unhurried but unmistakable progress. The Archbishop of Wenlock, come to crown a king and bless a crown, and entirely unaware that one of these two items is currently in a pawnshop. You feel the hour pressing on you like a thumb.`,
+      parapet:`The crenellated parapet, worn smooth by centuries of sentries and, latterly, by tourists of the sort who carve their initials into history. Someone has scratched "OSRIC WOZ ERE 1387" beside a gargoyle older than their entire bloodline. Grim, you feel, has opinions about Osric.`
+    },
+    npcs:['grim']
+  },
+  kitchens:{
+    name:'The Kitchens',
+    desc_l:`The castle kitchens, a roaring underworld of heat, smoke, and controlled violence, where a coronation feast is being wrestled into existence by Cook Agnes and a terrified army of scullions. Something enormous turns on the spit; something else screams gently in a pot; and over it all presides Agnes herself, a woman built like a cottage and twice as warm, provided you are not between her and an oven.\n\nA sugar-dusted pastry bench along one wall hints at more delicate work. Stairs lead down to the cellars and up to the hall.`,
+    desc_s:`The roaring kitchens. Cook Agnes commands the chaos; a pastry bench stands sugared along the wall. Up to the hall, down to the cellars.`,
+    exits:{
+      up:'great_hall',u:'great_hall',hall:'great_hall','great hall':'great_hall','to hall':'great_hall',out:'great_hall',back:'great_hall',
+      down:'cellars',d:'cellars',cellars:'cellars',cellar:'cellars','to cellars':'cellars','down to cellars':'cellars','undercroft':'cellars'
+    },
+    feats:{
+      spit:()=>typeof ITEMS.cook_spit.desc==='function'?ITEMS.cook_spit.desc():ITEMS.cook_spit.desc,
+      dog:`Aldous the spit-dog trots his endless wheel with the grave dignity of the fully employed. He has turned meat for Grelling his whole life, asks nothing but the odd scrap, and is, you privately consider, the only wholly honest worker in the entire castle. You resolve to slip him something later, if the day ever contains a "later".`,
+      bench:()=>typeof ITEMS.subtlety_bench.desc==='function'?ITEMS.subtlety_bench.desc():ITEMS.subtlety_bench.desc,
+      'pastry bench':()=>typeof ITEMS.subtlety_bench.desc==='function'?ITEMS.subtlety_bench.desc():ITEMS.subtlety_bench.desc,
+      mould:()=>typeof ITEMS.subtlety_bench.desc==='function'?ITEMS.subtlety_bench.desc():ITEMS.subtlety_bench.desc,
+      salt:()=>typeof ITEMS.salt_cellar.desc==='function'?ITEMS.salt_cellar.desc():ITEMS.salt_cellar.desc,
+      'great salt':()=>typeof ITEMS.salt_cellar.desc==='function'?ITEMS.salt_cellar.desc():ITEMS.salt_cellar.desc,
+      swan:`The centrepiece: a roast swan, cooked and then re-dressed in its own skin and feathers to look alive and outraged, which is the fashion. It regards the kitchen with the glassy contempt of the recently deceased and impeccably plated. You have never liked swan. It tastes of pond and self-importance.`
+    },
+    npcs:['agnes']
+  },
+  cellars:{
+    name:'The Cellars',
+    desc_l:()=>`The undercroft: a low, cold, vaulted cellar running beneath the whole keep, rank upon rank of casks receding into a dark your eyes can't quite manage. It smells of damp stone, spilled wine, and the particular secrecy of places nobody visits without a reason.\n\n${G.flags.cellar_lit?'Your candle throws a small warm circle. In its light you can make out the casks, the Seneschal\'s skull-marked private barrel, and - in the floor - a grated drain, its grate recently disturbed.':'It is extremely dark. You can make out the nearest casks by feel and the grey suggestion of stairs going back up, but the deeper cellar is a solid wall of black. You could do with a light.'}`,
+    desc_s:()=>G.flags.cellar_lit?`The candle-lit cellars. Casks, the skull-marked barrel, and a disturbed drain in the floor. Stairs go up to the kitchens.`:`The pitch-dark cellars. You can barely see. Stairs go up to the kitchens. You could do with a light.`,
+    exits:{up:'kitchens',u:'kitchens',kitchens:'kitchens',kitchen:'kitchens','to kitchens':'kitchens',out:'kitchens',back:'kitchens',stair:'kitchens','up stair':'kitchens','ascend':'kitchens'},
+    feats:{
+      casks:()=>typeof ITEMS.wine_casks.desc==='function'?ITEMS.wine_casks.desc():ITEMS.wine_casks.desc,
+      wine:()=>typeof ITEMS.wine_casks.desc==='function'?ITEMS.wine_casks.desc():ITEMS.wine_casks.desc,
+      drain:()=>typeof ITEMS.cellar_drain.desc==='function'?ITEMS.cellar_drain.desc():ITEMS.cellar_drain.desc,
+      grate:()=>typeof ITEMS.cellar_drain.desc==='function'?ITEMS.cellar_drain.desc():ITEMS.cellar_drain.desc,
+      barrel:()=>typeof ITEMS.chalk_barrel.desc==='function'?ITEMS.chalk_barrel.desc():ITEMS.chalk_barrel.desc,
+      skull:()=>typeof ITEMS.chalk_barrel.desc==='function'?ITEMS.chalk_barrel.desc():ITEMS.chalk_barrel.desc,
+      'private stock':()=>typeof ITEMS.chalk_barrel.desc==='function'?ITEMS.chalk_barrel.desc():ITEMS.chalk_barrel.desc,
+      dark:()=>G.flags.cellar_lit?`With your candle lit, the dark has retreated to the far vaults, where it sulks. You can see what you need to see.`:`The dark down here is the real, thick, medieval kind, the sort that existed before anyone thought to complain about it. LIGHT THE CANDLE and it might trouble you less.`
+    },
+    npcs:[]
+  },
+  gatehouse:{
+    name:'The Gatehouse',
+    desc_l:`The great gatehouse, the throat of the castle, where the walls pinch to a single guarded passage and everything - every cart, every guest, every crown - must pass beneath the raised iron teeth of the portcullis to reach the world outside. Murder-holes pock the vault overhead. It is designed to make you feel watched, and it succeeds.\n\nGate-ward Hob keeps his post here with the joyless thoroughness of a man who once saw a portcullis do something terrible and has never recovered. At his elbow, chained to the desk, sits the gate-book: the one perfectly honest record in all of Grelling. North lies the hall; south, through the gate, the guild-town.`,
+    desc_s:`The gatehouse. Hob guards his incorruptible gate-book beneath the portcullis. North to the hall; south, out to the guild-town.`,
+    exits:{
+      north:'great_hall',n:'great_hall',hall:'great_hall','great hall':'great_hall','to hall':'great_hall','into castle':'great_hall','in':'great_hall',
+      south:'market_cross',s:'market_cross','market':'market_cross','market cross':'market_cross','town':'market_cross','guild-town':'market_cross','guild town':'market_cross','out':'market_cross','through gate':'market_cross','through the gate':'market_cross'
+    },
+    feats:{
+      ledger:()=>typeof ITEMS.gate_ledger.desc==='function'?ITEMS.gate_ledger.desc():ITEMS.gate_ledger.desc,
+      'gate-book':()=>typeof ITEMS.gate_ledger.desc==='function'?ITEMS.gate_ledger.desc():ITEMS.gate_ledger.desc,
+      book:()=>typeof ITEMS.gate_ledger.desc==='function'?ITEMS.gate_ledger.desc():ITEMS.gate_ledger.desc,
+      portcullis:()=>typeof ITEMS.portcullis.desc==='function'?ITEMS.portcullis.desc():ITEMS.portcullis.desc,
+      'murder-holes':()=>typeof ITEMS.murder_hole_gate.desc==='function'?ITEMS.murder_hole_gate.desc():ITEMS.murder_hole_gate.desc,
+      holes:()=>typeof ITEMS.murder_hole_gate.desc==='function'?ITEMS.murder_hole_gate.desc():ITEMS.murder_hole_gate.desc,
+      winch:`The winch that holds the portcullis, secured by an iron pin that Hob checks roughly every ninety seconds, whether or not anyone is near it. There is a story behind this, and it is a story about a fishmonger, and Hob will not tell it, and you will not ask.`
+    },
+    npcs:['hob']
+  },
+  market_cross:{
+    name:'The Market Cross',
+    desc_l:`The heart of the guild-town, just outside the castle walls: a cobbled square gathered around a weathered stone cross, boiling over with coronation-day trade. Pie-sellers cry their dubious wares, a scrivener writes love and betrayal at a penny a sheet, the pillory stands empty and hopeful, and the whole cheerful, cynical, gossiping machinery of the town grinds on beneath the shadow of the castle that taxes it.\n\nLanes lead off the square to the goldsmith's workshop and to the Drowned Rat alehouse; the almonry huddles against the castle wall; and north, back through the gatehouse, lies the keep.`,
+    desc_s:`The bustling market square. Lanes lead to the goldsmith and the alehouse; the almonry is against the wall; the gatehouse is north.`,
+    exits:{
+      north:'gatehouse',n:'gatehouse',gatehouse:'gatehouse',gate:'gatehouse','to gate':'gatehouse','castle':'gatehouse','keep':'gatehouse','into castle':'gatehouse',
+      goldsmith:'goldsmith','goldsmiths':'goldsmith',"goldsmith's":'goldsmith','to goldsmith':'goldsmith','workshop':'goldsmith','west':'goldsmith',w:'goldsmith',
+      alehouse:'alehouse','ale house':'alehouse','drowned rat':'alehouse','the drowned rat':'alehouse','rat':'alehouse','tavern':'alehouse','inn':'alehouse','to alehouse':'alehouse','east':'alehouse',e:'alehouse',
+      almonry:'almonry','the almonry':'almonry','to almonry':'almonry','dole':'almonry','south':'almonry',s:'almonry'
+    },
+    feats:{
+      cross:`The market cross itself, a worn stone shaft where oaths are sworn, proclamations read, and short measures denounced. It has stood here longer than the castle has held the family that holds the castle. Around its base someone is, even now, selling coronation ribbons at a shameless markup. Commerce, like water, finds every crack.`,
+      pillory:()=>typeof ITEMS.pillory.desc==='function'?ITEMS.pillory.desc():ITEMS.pillory.desc,
+      stalls:()=>typeof ITEMS.market_stalls.desc==='function'?ITEMS.market_stalls.desc():ITEMS.market_stalls.desc,
+      'market stalls':()=>typeof ITEMS.market_stalls.desc==='function'?ITEMS.market_stalls.desc():ITEMS.market_stalls.desc,
+      pies:`The pie-seller's stall: "MEAT PIES - VARIOUS - DON'T ASK, DON'T TELL". The pies are golden, fragrant, and of a provenance that has ended friendships. You have eaten one, once, on a dare, and can report only that it contained meat, in the loosest sense the word will bear.`,
+      proclamation:()=>typeof ITEMS.proclamation.desc==='function'?ITEMS.proclamation.desc():ITEMS.proclamation.desc,
+      board:()=>typeof ITEMS.proclamation.desc==='function'?ITEMS.proclamation.desc():ITEMS.proclamation.desc,
+      crowd:`The coronation crowd, thickening by the minute: townsfolk in their holiday best, come to gawp at a King and, more importantly, to drink his health at the castle's expense. They do not yet know the crown is missing. When they find out, they will be delighted - a scandal is better entertainment than a coronation, and cheaper.`
+    },
+    npcs:['pardoner']
+  },
+  goldsmith:{
+    name:"The Goldsmith's Workshop",
+    desc_l:()=>`Master Orfevre's workshop, off a lane from the square: a small dark treasure-cave that roars with furnace-heat and glitters with the tools of a trade that turns fire into money. Gold gleams in a hundred half-finished forms. It is beautiful, and it makes the back of your neck prickle, because this is the one place in Grelling where a stolen crown could vanish forever into a crucible.\n\n${G.flags.orfevre_cracked?'Master Orfevre, having been shown exactly how much you know, has gone from silk to sweat. He is being very, very helpful now.':'Master Orfevre himself glides forward, all soft hands and softer smiles, a man who has never in his life given a straight answer where a curved one would serve.'}`,
+    desc_s:`The goldsmith's glittering, furnace-hot workshop. Master Orfevre watches you with careful, guilty charm. The square is back east.`,
+    exits:{east:'market_cross',e:'market_cross','market':'market_cross','market cross':'market_cross','square':'market_cross','to market':'market_cross',out:'market_cross',back:'market_cross',lane:'market_cross'},
+    feats:{
+      furnace:()=>typeof ITEMS.goldsmith_furnace.desc==='function'?ITEMS.goldsmith_furnace.desc():ITEMS.goldsmith_furnace.desc,
+      crucible:()=>typeof ITEMS.goldsmith_furnace.desc==='function'?ITEMS.goldsmith_furnace.desc():ITEMS.goldsmith_furnace.desc,
+      bench:()=>typeof ITEMS.goldsmith_bench.desc==='function'?ITEMS.goldsmith_bench.desc():ITEMS.goldsmith_bench.desc,
+      'goldsmith bench':()=>typeof ITEMS.goldsmith_bench.desc==='function'?ITEMS.goldsmith_bench.desc():ITEMS.goldsmith_bench.desc,
+      tools:()=>typeof ITEMS.goldsmith_bench.desc==='function'?ITEMS.goldsmith_bench.desc():ITEMS.goldsmith_bench.desc,
+      stones:()=>typeof ITEMS.goldsmith_bench.desc==='function'?ITEMS.goldsmith_bench.desc():ITEMS.goldsmith_bench.desc,
+      scales:()=>typeof ITEMS.scale_and_weights.desc==='function'?ITEMS.scale_and_weights.desc():ITEMS.scale_and_weights.desc,
+      weights:()=>typeof ITEMS.scale_and_weights.desc==='function'?ITEMS.scale_and_weights.desc():ITEMS.scale_and_weights.desc,
+      balance:()=>typeof ITEMS.scale_and_weights.desc==='function'?ITEMS.scale_and_weights.desc():ITEMS.scale_and_weights.desc,
+      gold:`Gold in every state of becoming: leaf, wire, ingot, a bishop's ring half-chased, a lady's brooch awaiting a stone. It is genuinely lovely work. Orfevre is a real craftsman, which is the tragedy of him - a man this gifted should never have needed to cheat, and yet here we all are, in the smoke, discussing a crown.`
+    },
+    npcs:['orfevre']
+  },
+  alehouse:{
+    name:'The Drowned Rat',
+    desc_l:`The Drowned Rat: the guild-town's premier establishment for ale, gossip, and the losing of things one cannot afford to lose. Low beams, a floor of trodden rushes best left uninvestigated, and a fug of woodsmoke and hops thick enough to lean on. A maudlin minstrel saws at a two-stringed lute in the corner; the ale-wife presides over her barrels like a queen over a small, sticky realm.\n\nA curtained doorway leads to the notorious back room, where the dice are, and where fortunes and the occasional castle jewel change hands. The square is back outside.`,
+    desc_s:`The Drowned Rat alehouse: smoke, ale, a weeping minstrel, and a back room full of dice. The square is outside.`,
+    exits:{
+      out:'market_cross','market':'market_cross','market cross':'market_cross','square':'market_cross','to market':'market_cross',back:'market_cross',west:'market_cross',w:'market_cross',outside:'market_cross'
+    },
+    feats:{
+      bar:()=>typeof ITEMS.ale_barrels.desc==='function'?ITEMS.ale_barrels.desc():ITEMS.ale_barrels.desc,
+      barrels:()=>typeof ITEMS.ale_barrels.desc==='function'?ITEMS.ale_barrels.desc():ITEMS.ale_barrels.desc,
+      'ale-wife':`The ale-wife of the Drowned Rat, a monument of a woman who has drawn ale and drawn conclusions for forty years and can tell you the price of anything and the value of most things. She knows exactly what was wagered in her back room this week, and she will trade that knowledge like anyone else here - for coin, for gossip, or for the sheer pleasure of watching the castle squirm.`,
+      dice:()=>typeof ITEMS.dice_table.desc==='function'?ITEMS.dice_table.desc():ITEMS.dice_table.desc,
+      'dice table':()=>typeof ITEMS.dice_table.desc==='function'?ITEMS.dice_table.desc():ITEMS.dice_table.desc,
+      'back room':()=>typeof ITEMS.dice_table.desc==='function'?ITEMS.dice_table.desc():ITEMS.dice_table.desc,
+      lute:()=>typeof ITEMS.minstrel_lute.desc==='function'?ITEMS.minstrel_lute.desc():ITEMS.minstrel_lute.desc,
+      minstrel:`The alehouse minstrel, a damp-eyed fellow who plays the two strings his lute has left with the doomed persistence of a man bailing a sinking boat with a spoon. His current lament concerns a maiden, a well, and a moral, though the tune has abandoned all three. He would, you suspect, tell you anything you asked, simply for the novelty of being listened to.`
+    },
+    npcs:['minstrel']
+  },
+  almonry:{
+    name:'The Almonry',
+    desc_l:()=>`The almonry, built into the base of the castle wall where charity and surveillance meet: a low vaulted room with a dole-window onto the town, through which the leavings of the high table are handed down to Grelling's poor. It is the quietest room in the story and, you are beginning to suspect, the most important.\n\n${G.flags.knows_almoner_hiding?'And there, where you finally thought to look - in the last place anyone looks, which is exactly why it was chosen - is the person the whole castle has been failing to find all morning.':'A twin of the chapel\'s squint is cut into the inner wall. The room seems empty, but there is a warmth to it, and the almoner\'s stool has been recently sat upon, and something about the quiet does not quite add up.'}`,
+    desc_s:()=>G.flags.knows_almoner_hiding?`The quiet almonry. The person everyone's been looking for is here, at the squint. The dole-window opens on the town; the square is out.`:`The quiet almonry, with its dole-window and its watching-squint. Something here doesn't add up. The square is out.`,
+    exits:{
+      out:'market_cross','market':'market_cross','market cross':'market_cross','square':'market_cross','to market':'market_cross',back:'market_cross',north:'market_cross',n:'market_cross',outside:'market_cross'
+    },
+    feats:{
+      'dole-window':()=>typeof ITEMS.alms_window.desc==='function'?ITEMS.alms_window.desc():ITEMS.alms_window.desc,
+      window:()=>typeof ITEMS.alms_window.desc==='function'?ITEMS.alms_window.desc():ITEMS.alms_window.desc,
+      hatch:()=>typeof ITEMS.alms_window.desc==='function'?ITEMS.alms_window.desc():ITEMS.alms_window.desc,
+      squint:()=>typeof ITEMS.leper_squint.desc==='function'?ITEMS.leper_squint.desc():ITEMS.leper_squint.desc,
+      'leper-squint':()=>typeof ITEMS.leper_squint.desc==='function'?ITEMS.leper_squint.desc():ITEMS.leper_squint.desc,
+      chest:()=>typeof ITEMS.alms_chest.desc==='function'?ITEMS.alms_chest.desc():ITEMS.alms_chest.desc,
+      'alms chest':()=>typeof ITEMS.alms_chest.desc==='function'?ITEMS.alms_chest.desc():ITEMS.alms_chest.desc,
+      stool:`The almoner's stool, worn smooth, and - if you lay a hand on the seat, which you do, being incurably nosy - faintly warm. Somebody sat here not long ago, and did not go far. Or, perhaps, did not go anywhere at all.`,
+      queue:`Through the dole-window, the morning's queue of the town's poor has mostly dispersed to gawp at the coronation, leaving one patient old woman and a dog. Charity, you reflect, keeps worse hours than scandal, and gets a smaller crowd.`
+    },
+    npcs:['almoner']
+  }
+};
+
+/* ── NPCS ── */
+const NPCS={
+  /* COOK AGNES — kitchens. Gates the sealing-wax token, behind a small kindness (feed the spit-dog / give bread). */
+  agnes:{
+    name:'Cook Agnes',
+    rooms:['kitchens'],
+    examine:`Cook Agnes: a vast, red-faced, flour-dusted force of nature who has fed Grelling through three coronations, two sieges, and one memorable outbreak of bad oysters, and who fears no man living, least of all an Under-Steward. She wields a ladle the way a knight wields a mace, and with roughly the same body count.`,
+    greet:[
+      `"Wyn Tolliver!" bellows Agnes over the roar, not pausing in her basting. "Come to steal more manchet, or to tell me the coronation's off? I've heard the whispers, love. Whole castle's heard 'em. No crown." She snorts. "Well, I've made a crown, haven't I - out of SUGAR, for the subtlety - and a fat lot of good it's done anybody. Speak up, I'm busy saving the day one swan at a time."`,
+      `"You want something. Everyone who comes into my kitchen wants something, and it's never my cooking, which is a crime, because my cooking is the best thing in this castle and the only thing that works." She points the ladle at you. "So. What is it? And mind you ask nicely. I've buried better men than you in a raised pie."`
+    ],
+    talk:()=>{
+      if(G.flags.have_seal||G.inv.includes('guild_seal'))return [
+        `"You got what you needed off me, and you were kind to my Aldous, which is more than the Seneschal's ever been." Agnes softens by about a degree. "Go on. Sort this mess out. And when it's sorted, you come back here and you EAT something, you look like a rumour of a man."`
+      ];
+      if(G.flags.agnes_kindness)return '__GIVE_SEAL__';
+      return [
+        `"Here's the truth of it," says Agnes, lowering her voice to a bellow. "You'll want the goldsmith to talk to you, and he won't, not to the likes of us - unless you carry the castle's mark. A dab of the green sealing-wax, the swan on it, and he'll know it's castle business and open right up. I've wax and to spare." She folds her arms. "But I'll want a small thing first. Small, but it matters to me."`,
+        `"See my Aldous there, in the wheel? Turned this castle's meat forty year and never a scrap of thanks, and today of all days that boy's forgotten to feed him, and I've not a hand free." Her fierce face does something unexpected and tender. "You feed my dog - there's bread going spare, or that manchet in your pocket I can smell from here - and the wax is yours. A man who's kind to a spit-dog when no one's watching is a man I'll deal with. TALK to me again once he's fed, or just GIVE BREAD TO THE DOG."`
+      ];
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`Agnes turns back to her swan with a mutter about "men who won't feed a dog", leaving the sealing-wax un-given. Best see to Aldous first.`,
+    take:`"Take ME somewhere? Love, the last man who laid hands on me left by the window, and we were on the ground floor at the time, so you work out the geometry." Agnes cackles and returns to her basting.`
+  },
+  /* GATE-WARD HOB — gatehouse. Gates the ledger-line token, behind letting him do it "properly" (he copies it, won't release the book). */
+  hob:{
+    name:'Gate-ward Hob',
+    rooms:['gatehouse'],
+    examine:`Gate-ward Hob: a lean, grey, exhaustively correct man who has kept the gate of Grelling for twenty years without once being caught in a mistake, a lie, or a good mood. He holds the honest heart of the castle - the gate-book - and the joyless conviction that everyone approaching his gate is about to try something. He is, maddeningly, almost always right.`,
+    greet:[
+      `Hob looks up from the gate-book, marks his place with a horny finger, and regards you the way he regards everyone: as an entry not yet made. "Under-Steward," he says. "State your business at the gate. Everyone states their business at the gate. It's in the ordinances. Rule the first." He waits. He can wait longer than you can. He has trained for it.`,
+      `"If this is about the crown," says Hob, before you've said it was, "then you'll be wanting the book. Everyone wants the book today, suddenly, after twenty years of nobody wanting the book." A flicker of grim satisfaction. "And the answer's the same as it's been all morning: the book stays on the desk. But I'll tell you this for nothing - the book KNOWS. The book always knows. Whatever left this castle, it left past me, and it's written down."`
+    ],
+    talk:()=>{
+      if(G.flags.copied_ledger||G.inv.includes('ledger_line'))return [
+        `"You've your copy, and you had it fair, and I'll swear the book's word to the sheriff, the Archbishop, or God, in that order of preference," says Hob. "Now let me get back to keeping the one honest record in this whole rotten castle. Someone has to."`
+      ];
+      return [
+        `"You want to know what left this morning," says Hob. "I'll not let the book off this desk - I've said - but..." He wrestles with something that is either conscience or its opposite. "The book's for keeping the truth, not for hiding it. That's a different thing, and I've had twenty years on this stool to tell them apart."`,
+        `He turns the great page with a licked thumb and reads out, flat as a man reading a death-warrant: "At dawn. One crown, in a covered basket, out through the gate. In the Seneschal's name, sealed with the Seneschal's own seal. And - here's the queer part - a second covered basket IN, an hour before, same size, same weight, from the castle kitchen." He looks up. "Two crowns, Under-Steward. One out, one in. Now what do you make of THAT."`,
+        `"I'll copy you the line - the ONE line - onto a strip, and you never had it off me, and the book never moved." He does so, in his cramped indelible hand, and passes it across as though it costs him blood. "There. Now you've the truth in writing, which in this castle is rarer than the crown. Use it better than they'd use you."`
+      ];
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`Hob returns to his gate-book and his eternal, thankless vigil, the copied line passed and his duty done. He does not wave. Hob has never waved.`,
+    take:`"Remove the gate-ward from the gate," says Hob, without looking up, "and who keeps the gate? No one. Chaos. Fishmongers everywhere." He shudders, minutely, at some private memory. "I stay."`
+  },
+  /* MASTER ORFEVRE — goldsmith. THE LINCHPIN. Won't give straight answers until shown the guild_seal; then cracks and fuels Object thread. */
+  orfevre:{
+    name:'Master Orfevre',
+    rooms:['goldsmith'],
+    examine:()=>G.flags.orfevre_cracked
+      ?`Master Orfevre, goldsmith, no longer gliding: a soft, clever, frightened man with filings of gold in the creases of his hands and the sweat of the found-out on his brow. Stripped of his smile he is almost likeable - a real craftsman who gambled, and panicked, and dug, and is now standing at the bottom of the hole holding the spade.`
+      :`Master Orfevre, goldsmith to the castle: a smooth, soft-spoken man in a good gown, with the beautiful hands of a craftsman and the restless eyes of a man doing sums he'd rather you didn't see. He smiles a great deal. None of the smiles reach anywhere important.`,
+    greet:[
+      `"Under-Steward!" Orfevre spreads his lovely hands, all delight. "What an honour, on such a day. Come for a coronation trinket? A little something in gold to mark the occasion? I have brooches, I have rings, I have - " his smile flickers, just once, like a candle in a draught " - I have whatever you require. What CAN I do for you?"`,
+      `"The crown?" He laughs, a beat too quickly. "What WOULD I know of the castle's crown, Under-Steward? I am a humble craftsman. Things come to my bench; things leave it; I ask no questions - discretion is my whole trade." The eyes do their sums. "I really think you must be mistaken. Was there anything else? A brooch, perhaps? For a lady?"`
+    ],
+    talk:()=>{
+      if(G.flags.crown_mended)return [
+        `"It is done, and done beautifully, if I say it - which I may, for I'll not get to say it publicly," says Orfevre, exhausted and, beneath it, almost relieved. "The true stone, back where it belongs. Whatever you decide to tell them up at the castle... thank you for letting me set it right with my own hands. It was the one honest thing I've done in a fortnight."`
+      ];
+      if(G.flags.orfevre_cracked)return '__ORFEVRE_HELP__';
+      if(G.flags.have_seal||G.inv.includes('guild_seal'))return '__ORFEVRE_CRACK__';
+      return [
+        `"You keep looking at my furnace, Under-Steward," Orfevre says lightly, "as though it might confess something. It won't. Furnaces are marvellously discreet. It's their best quality." He steers you gently from the fire. "Now. A brooch?"`,
+        `"I deal with the castle, of course - who doesn't? The Seneschal and I have an understanding." A pause, delicate as gold-leaf. "Understandings are like gold: they're worth most when nobody weighs them too closely. I'm sure a man in YOUR position appreciates that." The smile again. It is a very good smile. It is his whole defence, and you are beginning to see the shape of what's behind it.`,
+        `"I've told you," he says, the charm thinning, "I know nothing of any missing crown. And unless you've something more than a steward's suspicions - something a man could hold in his hand and take to a sheriff - I really must ask you to let me work. Good day." He turns to his bench, and his hands are not quite steady.`
+      ];
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`Orfevre turns pointedly back to his gold, the conversation, in his mind, concluded. He is wrong about that, but he doesn't know it yet.`,
+    take:`Orfevre glides smoothly out of reach. "Now now, Under-Steward. I'm not a bauble to be pocketed. Though I could SELL you one." The smile. Always the smile.`
+  },
+  /* SENESCHAL BARROW — solar. THE EMOTIONAL CORE. Multi-stage confession arc gated on proof. Grants nothing but the truth (and the Confession thread). */
+  barrow:{
+    name:'Seneschal Barrow',
+    rooms:['solar'],
+    examine:()=>G.flags.barrow_confessed
+      ?`Seneschal Barrow, sitting up now, the cloth cast aside, thirty years of Grelling on his shoulders and every one of them showing. Not dying - only, for the first time in his careful life, caught. He looks, oddly, lighter for it.`
+      :`Seneschal Barrow, propped in his sickbed under a suspiciously dry cloth: the man who has run this castle since before you could write, who taught you everything you know about keeping a great house running on lies and string. He is watching you from under half-closed lids with an expression that is not fever. It is fear, dressed as fever, and doing it badly.`,
+    greet:[
+      `"Wyn," says Barrow faintly, laying the back of one hand against his brow with the artistry of a man who has watched a great many people be genuinely ill and taken notes. "Forgive me. A chill. A sudden... grave chill. You'll have to manage the coronation without me, I fear. Tell the Archbishop I'm - indisposed. Tell everyone I'm indisposed." One eye opens, sharp as a tack, entirely un-chilled. "Is there... news? About anything?"`
+    ],
+    talk:()=>{
+      /* If already confessed, he's warm and done */
+      if(G.flags.barrow_confessed)return [
+        `"Go on then, lad," says Barrow, gently. "You know everything now. The question was never who took the crown - it was always what YOU'D do once you found out an old fool took it out of pride. So. What's it to be? I'll stand by whatever you choose. It's your morning now. It stopped being mine the moment you looked at that dust and thought."`
+      ];
+      /* Barrow will only truly speak once you can show him the proof (receipt + ledger-line). Before that, deflection. */
+      var haveProof=(G.flags.found_receipt)&&(G.flags.copied_ledger);
+      if(!haveProof)return [
+        `"News? No, no, I know nothing, I've been HERE, ill, all morning," says Barrow, a shade too fast. "Whatever's happened with the - with anything - I couldn't say. Ask the goldsmith. Ask the gate. Ask anyone but a poor sick old man." He coughs, unconvincingly. "You always were too clever for your post, Wyn. It's why I kept you close. And why I rather wish, this morning, that I hadn't."`,
+        `He shifts on the bolster. "When you were a boy I told you: a great house runs on two things, appearances and accounts, and the appearances matter more. Remember that." A long look. "Whatever you think you've worked out - be careful whose appearance you go breaking today. Some of us have held this place together with pride and spit for thirty years, and pride's the load-bearing one." He closes his eyes, done, until you have more than suspicion.`
+      ];
+      /* With proof in hand, presenting it drives the confession (handled via GIVE/SHOW or repeated talk). */
+      return '__BARROW_CONFESS__';
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`Barrow sinks back into his performance of illness, the cloth returning to his brow. He'll not say the real thing until you can put the truth in his hands, not just your suspicions.`,
+    take:`"Manhandle a dying man, would you," murmurs Barrow, not remotely dying. "There's gratitude. Thirty years I ran this castle and this is how the young repay - " he cracks the un-ill eye " - actually, don't. I'm comfortable. Leave me be."`
+  },
+  /* THE PARDONER — market cross. Comic/sinister. Gives a real clue (the almoner is hiding) wrapped in misinformation; also a KINDNESS opportunity (spare/refuse to denounce him). */
+  pardoner:{
+    name:'the Pardoner',
+    rooms:['market_cross'],
+    examine:`A pardoner: a plump, glittering-eyed cleric with a wallet "brimful of pardons, come from Rome all hot", a bag of relics of magnificent implausibility, and the professional warmth of a man who has sold absolution to everyone in three counties and remembered all their sins. He beams at you like a sunrise over a swamp.`,
+    greet:[
+      `"Friend! FRIEND." The pardoner descends on you in a rustle of relics. "You have the LOOK of a man with a burden on his soul - and haven't we all, on such a morning? For a modest consideration I can lift it clean away. Pardons for pride, for theft, for coveting thy neighbour's crown - " his eyes twinkle " - that last one's very popular today, can't think why. What weighs on YOU, my friend?"`,
+      `"You don't want a pardon?" He clutches his breast, wounded. "Everyone wants a pardon. Very well, very well - perhaps you want INFORMATION, which is only pardon in a different coat, and I deal in that too. I see everything from this square, friend. Everything. The question is only what it's worth to you, and what it's worth to me, and where those two happy numbers meet."`
+    ],
+    talk:()=>{
+      if(G.flags.pardoner_done)return [
+        `"A pleasure doing soul-business with you, friend," beams the pardoner. "Remember - I saw nothing, you heard nothing, and we're both a good deal wiser than we're letting on. That'll be the natural condition of us both till we die." He tips an imaginary hat and returns to fleecing the faithful.`
+      ];
+      return [
+        `The pardoner leans close, smelling of incense and onions. "You're castle, aren't you. After the crown that isn't where it should be." He holds up a hand against your surprise. "Please. The whole town's known since Prime. Your gate-ward's honest but he's not QUIET. Now - I could tell you something worth ten pardons, about who's been seen where they shouldn't be. But information, like salvation, comes at a price."`,
+        `"Here's my morsel, and it's a true one, which in my trade is practically a gift." He drops his voice. "That almoner of yours - the quiet one, keeps the dole-window? Hasn't been seen at the dole this morning. First time in years. And yet somebody's hand is putting bread out that hatch, regular as bells." He taps his nose. "Somebody's IN that almonry who isn't meant to be. Or somebody who's meant to be, hiding where no one thinks to look. You didn't hear it from me. You never hear anything from me. It's the secret of my success."`,
+        `"As for the rest - " he spreads his hands " - I'm a simple seller of forgiveness, and I forgive even myself, which is the real trick of it. Now. Will you be reporting a poor honest pardoner to your sheriff for plying an unlicensed trade? Some stewards would. It'd be the correct thing." He watches you, and for once the twinkle has a question in it. "SPARE ME the trouble and I'll not forget it - or DENOUNCE me, and be the good castle dog. Your soul; your choice."`
+      ];
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`The pardoner melts back into the coronation crowd, already fastening on some other burdened soul, his morsel of truth delivered and his own fate left, pointedly, in your hands.`,
+    take:`"Lay hands on a man of the Church?" gasps the pardoner, delighted. "That's a sin! But GOOD news - I sell the pardon for exactly that sin, two-for-one today only - " You let go before he can complete the transaction.`
+  },
+  /* GRIM THE GARGOYLE — battlements. The "react-once" fixed NPC. Dry, dark, immortal. Reacts once, at the endgame convergence. */
+  grim:{
+    name:'Grim the gargoyle',
+    rooms:['battlements'],
+    examine:()=>`Grim: a stone devil crouched on the parapet, worn by four centuries of weather into an expression of magnificent, eternal contempt. Rainwater has carved runnels down his cheeks that look, if you're feeling fanciful, like the tracks of tears shed over the sheer quality of the human folly he's been forced to watch. He is not fanciful. He is a drainpipe with opinions. But the opinions, you'd swear, are THERE.`,
+    greet:[
+      `You address the gargoyle. This is, you're aware, a new low, even for today. Grim says nothing, being four hundredweight of carved limestone. But the wind moans through his open mouth in a way that sounds, just for a moment, remarkably like a sigh of profound and weary judgement. You take this as a hello.`
+    ],
+    talk:()=>{
+      /* Grim mostly deadpans; his ONE real reaction is reserved for the endgame (see grimReactsAtEndgame). */
+      if(G.flags.grim_reacted)return [
+        `Grim has said his piece for the century. The wind through his mouth now carries only the ordinary contempt, which after four hundred years is practically affection. He goes back to watching. It's all he's ever done. It's all any of us do, up here.`
+      ];
+      return rnd([
+        [`The wind shifts through Grim's throat. If you had to render it as words - and standing on a windy roof talking to a drainpipe, you clearly have nothing better to do - it would be something like: "Four hundred years. Same family. Same lies. Different hats." Then just wind again.`],
+        [`Grim watches the Archbishop's dust on the road with his one weathered eye. The moan through his mouth this time sounds like: "They always come for the crowning. They never come for the reckoning. I've noticed." You may be imagining this. You are almost certainly imagining this. You continue anyway.`],
+        [`You ask Grim, half-seriously, if he saw who took the crown. The wind gives you a long, stony pause, and then something that might be: "I see EVERYTHING, steward. That's the curse of the high places. Seeing, and being made of stone, and never once being asked until it's far too late to matter." A pigeon lands on his head, insultingly.`]
+      ]);
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`Grim does not wander. Grim has not moved in four hundred years and does not intend to start for you. He simply resumes watching the road, the town, the whole slow farce of Grelling, with the patience of the geological.`,
+    take:`You test the gargoyle's weight. It is the weight of four centuries of judgement rendered in limestone, which is to say: immovable. Grim seems, if anything, amused. It's the most emotion he's shown since 1487.`
+  },
+  /* THE MINSTREL — alehouse. Comic, generous with the pawn-ticket clue for the price of being listened to. */
+  minstrel:{
+    name:'the minstrel',
+    rooms:['alehouse'],
+    examine:`The alehouse minstrel: a damp, doleful man of indeterminate age who has poured his entire soul into a lute with two strings and receives, in return, the steady indifference of a room that would rather he stopped. His eyes are wet with either art or ale. He brightens alarmingly the instant anyone looks at him directly, like a plant turning to a rare sun.`,
+    greet:[
+      `The minstrel's whole doleful face lights up as you approach - an audience! An actual audience! "SIT, friend, sit! You'll want the ballad of the Wife of Usher's Well, all nine hundred verses, or if you're pressed for time the ballad of the OTHER Wife of Usher's Well, which is shorter by two strings' worth." He strikes a chord. It is, frankly, a war crime. "What'll it be?"`
+    ],
+    talk:()=>{
+      if(G.flags.pawn_found||G.inv.includes('pawn_ticket'))return [
+        `"You LISTENED," the minstrel says, still moved. "Nobody listens. Go with God, friend, and if the coronation wants a ballad, you know where the last honest musician in Grelling drinks." He returns, contentedly, to torturing the lute.`
+      ];
+      return [
+        `"You'll not stop and hear a verse? Nobody stops." The minstrel sighs into his ale. "Twenty years I've played this room, and the only time anyone truly LISTENS is when they want something. So." He wipes his nose on his sleeve. "You want something. Everyone does. But you've a kind face, and you haven't told me to shut up yet, which puts you in the top three patrons of my career. Ask away."`,
+        `"The goldsmith? Oh, HIM." The minstrel's damp eyes sharpen with the gossip of the perpetually overlooked, who see everything precisely because no one sees them. "In the back room three nights running, wagering like a man drowning. Lost his shirt, then lost worse. Last night he put down a great red stone - a garnet, big as a plum, no goldsmith should have such a thing loose - and lost THAT, and the potboy wrote him a ticket to redeem it, and Orfevre wept. A grown goldsmith, weeping over the dice. I nearly composed a ballad. I DID compose a ballad. Would you like to hear the ballad?"`,
+        `"The ticket'll be in the back room still, spiked on the potboy's nail with all the others - nobody's redeemed anything in a month," he says. "Take it, if it's yours to take, and the true stone can be got back for the paying. Just - " his voice wobbles " - just remember, when you're back up in your fine castle sorting out your fine crown, that somebody down here in the smoke TOLD you, and played you out with a verse, and asked nothing but that you'd listen. That's all any of us want, friend. To be listened to before we're a ballad ourselves."`
+      ];
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`The minstrel, having been listened to - actually listened to - is too content to press further. He drifts into a genuinely tender little tune, the best you've heard from him, played on two strings for nobody, which is when he's always been at his best.`,
+    take:`"Take me WITH you?" The minstrel half-rises, thrilled. "A castle engagement? Steady work? An AUDIENCE?" You realise your error at once and gently sit him back down before you accidentally acquire a court musician for life.`
+  },
+  /* THE ALMONER — almonry. The hidden character (the "person in the last place anyone looks"). Revealed via examine/talk in the almonry. Ties the light plot together; a KINDNESS opportunity. */
+  almoner:{
+    name:'Brother Cuthbert',
+    rooms:['almonry'],
+    examine:()=>G.flags.knows_almoner_hiding
+      ?`Brother Cuthbert, the castle almoner: a mild, anxious, kind-faced monk who has spent the morning NOT hiding, exactly, but making himself extremely hard to find - because he saw, through his squint, exactly who carried the crown out at dawn, and has been paralysed ever since by the terrible knowledge that the thief was the one man in Grelling he'd never dare accuse. He looks up at you with the relief of a man who has been waiting to be caught so he can finally, finally tell.`
+      :`The almonry seems empty - but a warmth lingers, and the stool is warm, and somewhere close a soft anxious breathing that isn't yours suggests the room is not as empty as it's pretending to be.`,
+    greet:[
+      `"Oh - oh, thank goodness, it's only you, Wyn," comes a soft voice, and Brother Cuthbert unfolds himself from the shadow by the squint where he has spent a wretched morning. "I've been - I won't say hiding - I've been at PRAYER, very quietly, in a way that happened to be difficult to interrupt. Because I saw. At dawn, through my squint, I saw who carried the crown out of the reliquary, and Wyn - Wyn - it was the last person I could ever say it of, and I've been sick with it since."`
+    ],
+    talk:()=>{
+      if(G.flags.almoner_confided)return [
+        `"You know it all now, and better than I could tell it," says Brother Cuthbert, calmer. "I'll pray for a gentle outcome. Barrow's a proud old sinner but he's fed this town's poor from that window for thirty years, whatever his failings above the salt. Be kind, if kindness is in the morning's gift. There's little enough of it about."`
+      ];
+      return [
+        `"It was the Seneschal," Cuthbert says, in a rush, the words falling out of him like water from a cracked jug. "Barrow. I saw him unlock the reliquary with his OWN key at first light and carry the crown out in a covered basket, and set Agnes's sugar crown in its place so no one would know, and then take to his bed. I've held it in for HOURS. Do you know what it is, to be the one man who saw, and the one man who can't say?"`,
+        `"I didn't follow the crown - I follow no one, I'm an almoner, I hand out bread - but I know he took it to the goldsmith, because where else does a crown go to be MENDED, and it was coming loose, that great garnet, I'd seen it wobble at the Christmas mass." He wrings his hands. "It's all pride, Wyn. He couldn't bear the Archbishop to see the old Grelling jewel was failing. So he 'lost' it rather than show it flawed. And now the whole castle's in uproar over a crime that's really just... a proud old man and a loose stone."`,
+        `"I'll not denounce him. I can't. He gave this almonry its endowment - every loaf I hand out is Barrow's doing, whatever else he is." He looks at you, steady now. "But YOU can go up to that solar with what you've learned and make him tell it himself, which is different, and better, and might yet save this coronation without breaking a good-and-bad old man entirely. Go gently, if you can. Most people can't. That's what keeps me in bread."`
+      ];
+    },
+    wandered:false,talkCount:0,greetIdx:0,spoken:false,
+    wander_off:`Brother Cuthbert sinks back onto his stool by the squint, lighter for having finally told someone, and murmurs a small prayer for the Seneschal, for the crown, and - touchingly - for you.`,
+    take:`"Take me? Oh, I'd rather you didn't," says Brother Cuthbert mildly. "I've had quite enough excitement watching a theft through a hole in the wall. Leave a poor almoner to his bread and his conscience, both of which are stretched thin this morning."`
+  }
+};
+
+/* ── GAME STATE ── */
+const G={
+  turns:0,score:0,flags:{},location:'great_hall',
+  history:[],histIdx:-1,gameOver:false,
+  visited:new Set(),
+  inv:['ring_of_keys','tallow_candle','manchet_loaf','wax_tablet'],
+  lastText:'',awaitingRestartConfirm:false
+};
+const MAXSCORE=180;
+
+/* ── OUTPUT ENGINE ── (kept verbatim from the reference engine) */
+const outEl=document.getElementById('output-region');
+const srEl=document.getElementById('sr-live');
+let curChunk=null,srBuf=[];
+function startChunk(heading){
+  curChunk=document.createElement('section');curChunk.className='chunk';
+  if(_pendingCmd){
+    var sep=document.createElement('div');sep.className='cmd-sep';sep.setAttribute('aria-hidden','true');
+    var ys=document.createElement('h3');ys.className='you-said-label';ys.textContent='You said:';sep.appendChild(ys);
+    var yp=document.createElement('p');yp.className='you-said-text';yp.textContent=_pendingCmd;sep.appendChild(yp);
+    var is=document.createElement('h3');is.className='i-said-label';is.textContent='I said:';sep.appendChild(is);
+    curChunk.appendChild(sep);
+    _pendingCmd='';
+  }
+  if(heading){const h=document.createElement('h2');h.textContent=heading;curChunk.appendChild(h);}
+  outEl.appendChild(curChunk);srBuf=heading?[heading]:[];
+}
+function endChunk(){
+  const txt=srBuf.join('\n');G.lastText=txt;
+  srEl.textContent='';void srEl.offsetWidth;srEl.textContent=txt;
+  outEl.scrollTop=outEl.scrollHeight;curChunk=null;srBuf=[];
+}
+function op(text,cls){
+  if(!text&&text!==0)return;
+  String(text).split('\n').forEach(line=>{
+    const el=document.createElement('p');
+    if(cls)el.className='t-'+cls;
+    el.textContent=line;
+    (curChunk||outEl).appendChild(el);
+    srBuf.push(line);
+  });
+}
+function ohr(){const e=document.createElement('hr');e.setAttribute('aria-hidden','true');(curChunk||outEl).appendChild(e);}
+var _pendingCmd='';
+function showCmd(cmdText){_pendingCmd=cmdText;}
+function addScore(pts,reason){G.score+=pts;op('[+'+pts+' points: '+reason+']','score');upStatus();}
+function clockText(){
+  if(G.flags.coronation_done)return 'BELLS RUNG';
+  if(G.flags.coronation_ready)return 'ANY MOMENT';
+  var stages=['the hour','a while yet','not long','soon','very soon'];
+  var progress=(G.flags.have_seal?1:0)+(G.flags.thread_proof?1:0)+(G.flags.crown_mended?1:0)+(G.flags.barrow_confessed?1:0);
+  return stages[Math.min(progress,stages.length-1)];
+}
+function upStatus(){
+  document.getElementById('s-loc').textContent=ROOMS[G.location]?ROOMS[G.location].name:'-';
+  document.getElementById('s-clock').textContent=clockText();
+  document.getElementById('s-turns').textContent=G.turns;
+  document.getElementById('s-score').textContent=G.score+' / '+MAXSCORE;
+}
+function roomItems(rid){return Object.entries(ITEMS).filter(([,it])=>it.room===rid).map(([id])=>id);}
+function inScope(id){return G.inv.includes(id)||(ITEMS[id]&&ITEMS[id].room===G.location);}
+function itemArt(id){var it=ITEMS[id];return it.art?it.art+' '+it.name:it.name;}
+function findItem(frag){
+  const f=frag.toLowerCase().trim();const pool=[...G.inv,...roomItems(G.location)];
+  if(ITEMS[f]&&pool.includes(f))return f;
+  let m=pool.find(id=>ITEMS[id].name.toLowerCase()===f);if(m)return m;
+  const fw=f.split(/\s+/).filter(w=>w.length>2);
+  const scored=pool.map(id=>{const n=ITEMS[id].name.toLowerCase();let sc=0;
+    if(n.includes(f))sc=f.length/n.length;
+    else{const ov=fw.filter(w=>n.includes(w)).length;if(ov)sc=ov/fw.length*0.7;}
+    return{id,sc};}).filter(x=>x.sc>0.15).sort((a,b)=>b.sc-a.sc);
+  return scored.length?scored[0].id:null;
+}
+function findFeat(frag,rid){
+  const feats=ROOMS[rid].feats;if(!feats)return null;const f=frag.toLowerCase();
+  if(feats[f]!==undefined)return f;
+  return Object.keys(feats).find(k=>k.includes(f)||f.includes(k))||null;
+}
+function findItemAll(frag){
+  const f=frag.toLowerCase().trim();const pool=[...G.inv,...roomItems(G.location)];
+  if(ITEMS[f]&&pool.includes(f))return[f];
+  const exact=pool.find(id=>ITEMS[id].name.toLowerCase()===f);
+  if(exact)return[exact];
+  const fw=f.split(/\s+/).filter(w=>w.length>2);
+  const scored=pool.map(id=>{const n=ITEMS[id].name.toLowerCase();let sc=0;
+    if(n.includes(f))sc=f.length/n.length;
+    else{const ov=fw.filter(w=>n.includes(w)).length;if(ov)sc=ov/fw.length*0.7;}
+    return{id,sc};}).filter(x=>x.sc>0.15).sort((a,b)=>b.sc-a.sc);
+  return scored.map(x=>x.id);
+}
+function findFeatAll(frag,rid){
+  const feats=ROOMS[rid].feats;if(!feats)return[];const f=frag.toLowerCase();
+  if(feats[f]!==undefined)return[f];
+  return Object.keys(feats).filter(k=>k.includes(f)||f.includes(k));
+}
+/* Disambiguation state */
+var _disambigChoices=null;
+function showDisambig(choices){
+  _disambigChoices=choices;
+  startChunk('Which did you mean?');
+  choices.forEach(function(ch,i){op((i+1)+'. '+ch.label,'items');});
+  op('Type a number, or the name of what you meant.','system');
+  endChunk();
+}
+function resolveDisambig(input){
+  if(!_disambigChoices)return false;
+  const n=parseInt(input,10);
+  if(!isNaN(n)&&n>=1&&n<=_disambigChoices.length){
+    _disambigChoices[n-1].action();_disambigChoices=null;return true;
+  }
+  const f=input.toLowerCase();
+  const match=_disambigChoices.find(function(ch){
+    return ch.label.toLowerCase().includes(f)||f.includes(ch.label.toLowerCase().split(' ')[0]);
+  });
+  if(match){match.action();_disambigChoices=null;return true;}
+  _disambigChoices=null;return false;
+}
+function needsDisambig(items,feats){
+  var effectiveFeats=feats.filter(function(fk){
+    return !items.some(function(id){
+      var n=ITEMS[id].name.toLowerCase();
+      return n.includes(fk.toLowerCase())||fk.toLowerCase().includes(n.split(' ')[0]);
+    });
+  });
+  return(items.length+effectiveFeats.length)>1;
+}
+function makeDisambigChoices(cmd,items,feats){
+  var choices=[];
+  items.forEach(function(id){
+    choices.push({label:ITEMS[id].name,action:function(){
+      if(cmd==='examine')cmdExamineDirect(id,null);
+      else if(cmd==='take')cmdTakeDirect(id);
+    }});
+  });
+  var effectiveFeats=feats.filter(function(fk){
+    return !items.some(function(id){
+      var n=ITEMS[id].name.toLowerCase();
+      return n.includes(fk.toLowerCase())||fk.toLowerCase().includes(n.split(' ')[0]);
+    });
+  });
+  effectiveFeats.forEach(function(fk){
+    choices.push({label:fk,action:function(){if(cmd==='examine')cmdExamineDirect(null,fk);}});
+  });
+  return choices;
+}
+function cmdExamineDirect(iid,fk){
+  startChunk();
+  if(iid&&inScope(iid)){
+    const it=ITEMS[iid];const d=typeof it.desc==='function'?it.desc():it.desc;
+    d.split('\n').forEach(l=>op(l));handleItemExamineEffects(iid);endChunk();return;
+  }
+  if(fk){
+    const fv=ROOMS[G.location].feats[fk];const ft=typeof fv==='function'?fv():fv;
+    ft.split('\n').forEach(l=>op(l));handleFeatExamineEffects(fk);endChunk();return;
+  }
+}
+function cmdTakeDirect(iid){
+  startChunk();const it=ITEMS[iid];
+  if(it.fixed){op(it.take_resp||'It\'s firmly fixed in place.','error');endChunk();return;}
+  G.inv.push(iid);ITEMS[iid].room=null;
+  op('You take '+itemArt(iid)+'.','success');upStatus();endChunk();
+}
+function findNPC(frag){
+  const room=ROOMS[G.location];if(!room.npcs)return null;const f=frag.toLowerCase();
+  return room.npcs.find(nid=>{
+    const n=NPCS[nid];if(!n)return false;
+    if(nid==='almoner'&&!G.flags.knows_almoner_hiding)return false;
+    if(n.name.toLowerCase().includes(f))return true;
+    if(nid==='agnes'&&(inc(f,'agnes')||inc(f,'cook')||inc(f,'woman')))return true;
+    if(nid==='hob'&&(inc(f,'hob')||inc(f,'gate-ward')||inc(f,'gateward')||inc(f,'ward')||inc(f,'guard')||inc(f,'gatekeeper')))return true;
+    if(nid==='orfevre'&&(inc(f,'orfevre')||inc(f,'goldsmith')||inc(f,'master')||inc(f,'smith')||inc(f,'jeweller')))return true;
+    if(nid==='barrow'&&(inc(f,'barrow')||inc(f,'seneschal')||inc(f,'steward')||inc(f,'old man')||inc(f,'master')))return true;
+    if(nid==='pardoner'&&(inc(f,'pardoner')||inc(f,'cleric')||inc(f,'priest')||inc(f,'seller')))return true;
+    if(nid==='grim'&&(inc(f,'grim')||inc(f,'gargoyle')||inc(f,'devil')||inc(f,'statue')||inc(f,'carving')))return true;
+    if(nid==='minstrel'&&(inc(f,'minstrel')||inc(f,'musician')||inc(f,'singer')||inc(f,'player')||inc(f,'bard')))return true;
+    if(nid==='almoner'&&(inc(f,'almoner')||inc(f,'cuthbert')||inc(f,'brother')||inc(f,'monk')||inc(f,'friar')))return true;
+    return false;
+  })||null;
+}
+
+/* ── ROOM DESCRIPTION ── */
+function descRoom(force){
+  const room=ROOMS[G.location];
+  const isNew=!G.visited.has(G.location);if(isNew)G.visited.add(G.location);
+  startChunk(room.name);
+  const descFn=(isNew||force)?room.desc_l:room.desc_s;
+  const desc=typeof descFn==='function'?descFn():descFn;
+  desc.split('\n').filter(l=>l.trim()).forEach(l=>op(l));
+  const vis=roomItems(G.location).filter(id=>!ITEMS[id].fixed&&!ITEMS[id].hidden);
+  if(vis.length)op('You can see: '+vis.map(id=>ITEMS[id].name).join(', ')+'.','items');
+  (room.npcs||[]).forEach(nid=>{
+    const n=NPCS[nid];if(n&&n.rooms.includes(G.location)&&!n.wandered){
+      if(nid==='agnes')op('Cook Agnes rules the kitchen chaos, ladle in hand.','npc');
+      else if(nid==='hob')op('Gate-ward Hob guards his ledger beneath the portcullis.','npc');
+      else if(nid==='orfevre')op(G.flags.orfevre_cracked?'Master Orfevre stands sweating and helpful by his bench.':'Master Orfevre glides forward with a practised smile.','npc');
+      else if(nid==='barrow')op('Seneschal Barrow watches you from the sickbed with one un-ill eye.','npc');
+      else if(nid==='pardoner')op('A glittering-eyed pardoner works the crowd nearby.','npc');
+      else if(nid==='grim')op('Grim the gargoyle crouches on the parapet, watching everything.','npc');
+      else if(nid==='minstrel')op('A doleful minstrel saws hopefully at a two-stringed lute.','npc');
+      else if(nid==='almoner'&&G.flags.knows_almoner_hiding)op('Brother Cuthbert the almoner sits by his squint, wretched with what he knows.','npc');
+    }
+  });
+  const seen=new Set();const exitLines=[];
+  Object.entries(room.exits).forEach(([dir,dest])=>{
+    if(!seen.has(dest)&&ROOMS[dest]){seen.add(dest);
+      const sh=Object.entries(room.exits).filter(([,v])=>v===dest).sort((a,b)=>a[0].length-b[0].length)[0][0];
+      exitLines.push(sh+' - '+ROOMS[dest].name);}
+  });
+  op('Exits: '+exitLines.join(', ')+'.','exits');
+  if(isNew&&G.location!=='great_hall')addScore(3,'explored '+room.name);
+  endChunk();
+}
+
+/* ── COMMAND IMPLEMENTATIONS ── */
+function cmdLook(){descRoom(true);}
+
+function cmdInventory(){
+  startChunk('What you are carrying');
+  if(!G.inv.length){op('Your hands are empty, which for an Under-Steward is at least a change.','system');endChunk();return;}
+  G.inv.forEach(id=>op('  '+(ITEMS[id].art?ITEMS[id].art.charAt(0).toUpperCase()+ITEMS[id].art.slice(1)+' ':'')+ITEMS[id].name));
+  endChunk();
+}
+function cmdExits(){
+  startChunk('Exits from here');const room=ROOMS[G.location];const seen=new Set();
+  Object.entries(room.exits).forEach(([dir,dest])=>{
+    if(!seen.has(dest)&&ROOMS[dest]){seen.add(dest);
+      const sh=Object.entries(room.exits).filter(([,v])=>v===dest).sort((a,b)=>a[0].length-b[0].length)[0][0];
+      op(sh+' - '+ROOMS[dest].name,'exits');}
+  });endChunk();
+}
+
+/* ── REVEAL / DISCOVERY HELPERS ── */
+function revealAlmoner(){
+  if(G.flags.knows_almoner_hiding)return;
+  op('','system');
+  op('You lay a hand on the warm stool, and step to the squint, and - there, folded into the shadow where the wall is thickest, in the one place in all Grelling nobody thought to search because it is where the searchers stand - is a man.','system');
+  op('Brother Cuthbert, the almoner, uncurls with a small wretched sound of pure relief. "You found me," he whispers. "Oh, thank God. I couldn\'t hide much longer with what I\'ve seen. Talk to me, Wyn. Please. Let me tell someone before it eats me hollow."','npc');
+  G.flags.knows_almoner_hiding=true;
+  if(NPCS.almoner){NPCS.almoner.spoken=true;NPCS.almoner.greetIdx=NPCS.almoner.greet.length;}
+  addScore(6,'found Brother Cuthbert hiding in the almonry');
+}
+/* Discovery side-effects run on ANY examine (item OR feat), keyed by the current room and a
+   hint string (the matched item id/name or feat key). This makes discoveries robust against the
+   item-vs-feat name collision (e.g. the 'squint' feat vs the hagioscope item both named "squint"). */
+function roomDiscover(hint){
+  var loc=G.location; var h=(hint||'').toLowerCase();
+  /* GREAT HALL: the crown on the table is sugar */
+  if(loc==='great_hall'&&(inc(h,'crown')||inc(h,'high table')||h==='table')&&!G.flags.knows_sugar){
+    G.flags.knows_sugar=true;
+    op('','system');
+    op('You lift the "crown" - and it is LIGHT, far too light, and slightly tacky, and one point has begun to sag in the warmth of the hall. It is SUGAR. Cook Agnes\'s subtlety, gilded and set here to stand in for the real thing while nobody looked too closely. The whole castle has been bowing to a pudding since dawn.','success');
+    addScore(5,'discovered the crown on the table is made of sugar');
+  }
+  /* RELIQUARY: dust/lock -> dust_read */
+  if(loc==='reliquary'&&(inc(h,'dust')||inc(h,'cushion')||inc(h,'lock')||inc(h,'door'))&&!G.flags.dust_read){
+    G.flags.dust_read=true;
+    op('','system');
+    op('You read the scene the way you read a ledger. The dust: undisturbed, tidy, a careful lift - no thief. The lock: opened with a key, not forced. And there are exactly two keys to this room in all the world - yours, which open nothing, and the Seneschal\'s.','system');
+    op('This was no theft. This was an inside job, done at leisure, by someone with a key and a reason. You feel the morning tilt under you.','success');
+    addScore(6,'read the truth in the reliquary dust and lock');
+    checkCoronationReady();
+  }
+  /* SOLAR: desk/papers/receipt -> surface the hidden receipt */
+  if(loc==='solar'&&(inc(h,'desk')||inc(h,'papers')||inc(h,'receipt')||inc(h,'blotter'))&&!G.flags.found_receipt){
+    G.flags.found_receipt=true;ITEMS.goldsmith_receipt.room=null;G.inv.push('goldsmith_receipt');
+    op('','system');
+    op('You lift the folded receipt from under the blotter and read it: "Received of the Seneschal of Grelling, one crown, for the re-setting of one loose garnet, to be returned before the coronation. Discretion assured." So the crown was never stolen - it was carried out, by the Seneschal himself, to have a wobbly stone fixed on the quiet, rather than let the Archbishop see the old jewel failing. Pride. The whole disaster is pride. (EXAMINE RECEIPT to read it again.)','success');
+    addScore(6,'found the goldsmith\'s receipt in Barrow\'s desk');
+    checkCoronationReady();
+  }
+  /* CHAPEL: squint -> used_squint */
+  if(loc==='chapel'&&(inc(h,'squint')||inc(h,'hagioscope')||inc(h,'slot'))&&!G.flags.used_squint){
+    G.flags.used_squint=true;
+    op('','system');
+    op('You set your eye to the cold slot. Its narrow ancient view runs - by some long-dead mason\'s accident - clean across the courtyard to the reliquary door. Anyone who sat at a squint like this at dawn would have seen exactly who came and went. And there is a second squint like it, you recall, in the almonry.','success');
+    addScore(5,'realised the squint overlooks the reliquary door');
+    checkCoronationReady();
+  }
+  /* ALMONRY: stool/squint/window/chest -> reveal the hidden almoner */
+  if(loc==='almonry'&&!G.flags.knows_almoner_hiding&&(inc(h,'stool')||inc(h,'squint')||inc(h,'window')||inc(h,'hatch')||inc(h,'chest'))){
+    revealAlmoner();
+  }
+  /* CELLARS: drain (while lit) -> drain_seen */
+  if(loc==='cellars'&&(inc(h,'drain')||inc(h,'grate'))&&G.flags.cellar_lit&&!G.flags.drain_seen){
+    G.flags.drain_seen=true;addScore(3,'spotted the disturbed cellar drain to the town');
+  }
+  /* GOLDSMITH: bench/stones/tools -> knows_paste */
+  if(loc==='goldsmith'&&(inc(h,'bench')||inc(h,'stones')||inc(h,'tools'))&&!G.flags.knows_paste){
+    G.flags.knows_paste=true;addScore(4,'spotted the goldsmith\'s paste-stone trade');
+  }
+  /* ALEHOUSE: dice/back room (with tip) -> dice_confirmed */
+  if(loc==='alehouse'&&(inc(h,'dice')||inc(h,'back room'))&&G.flags.pawn_found&&!G.flags.dice_confirmed){
+    G.flags.dice_confirmed=true;
+  }
+}
+function handleItemExamineEffects(iid){
+  roomDiscover(iid);
+  if(iid&&ITEMS[iid])roomDiscover(ITEMS[iid].name);
+}
+function handleFeatExamineEffects(fk){
+  roomDiscover(fk);
+}
+
+function cmdExamine(target){
+  startChunk();
+  const nid=findNPC(target);
+  if(nid){const ex=NPCS[nid].examine;op(typeof ex==='function'?ex():ex,'npc');endChunk();return;}
+  const allItems=findItemAll(target).filter(function(id){return inScope(id);});
+  const allFeats=findFeatAll(target,G.location);
+  if(needsDisambig(allItems,allFeats)){
+    endChunk();showDisambig(makeDisambigChoices('examine',allItems,allFeats));return;
+  }
+  const iid=allItems[0]||null;
+  if(iid&&inScope(iid)){
+    const it=ITEMS[iid];const d=typeof it.desc==='function'?it.desc():it.desc;
+    d.split('\n').forEach(l=>op(l));handleItemExamineEffects(iid);endChunk();return;
+  }
+  const fk=allFeats[0]||null;
+  if(fk){
+    const fv=ROOMS[G.location].feats[fk];const ft=typeof fv==='function'?fv():fv;
+    ft.split('\n').forEach(l=>op(l));handleFeatExamineEffects(fk);endChunk();return;
+  }
+  const t=target.toLowerCase();
+  if(inc(t,'self')||inc(t,'myself')||t==='me'||t==='wyn'||t==='steward'||t==='tolliver'){
+    op('You are Wyn Tolliver, Under-Steward of Castle Grelling: the man who fetches, carries, counts, and - above all - gets blamed. Thirty-odd years old, sharp-eyed, soft-hearted in a way you\'ve learned to hide, and cursed with the steward\'s eternal gift of noticing exactly the things everyone else would rather you didn\'t. You wear a ring of keys that open nothing important and a wax tablet for writing down what people later deny.');
+    op('This morning that gift of noticing has made you the only man in the castle who knows the crown is gone - and, increasingly, the only one who can put it right.','system');
+    endChunk();return;
+  }
+  if(inc(t,'crown')){
+    if(G.inv.includes('the_crown')){op('The Crown of Grelling rides in your arms, '+(G.flags.crown_mended?'the true garnet burning honest in its front. Ready for a head at last.':'its front still set with that laughable paste stone. Not yet fit to crown a King.'),'system');}
+    else if(G.flags.knows_sugar){op('The real Crown of Grelling isn\'t here. It was carried out to the goldsmith\'s at dawn; what sat on the table was Cook Agnes\'s sugar copy. Follow the real one out into the town.','system');}
+    else op('The Crown of Grelling sits on the high table in the hall - or so it appears. You have a nagging sense you should look at it a great deal more closely than anyone else has bothered to.','system');
+    endChunk();return;
+  }
+  if(inc(t,'time')||inc(t,'clock')||inc(t,'bell')||inc(t,'archbishop')){
+    op('There is no clock, but you can feel the hour the way a steward feels a shortfall in the accounts: the Archbishop\'s party is on the road, the crowd is gathering at the cross, and the noon bells that will call everyone to the crowning are not far off. Not long. Not long at all.','system');endChunk();return;
+  }
+  op('You see nothing like that to examine here - or it isn\'t here to be seen.','error');endChunk();
+}
+
+function cmdTake(target){
+  startChunk();
+  const nid=findNPC(target);if(nid){op(NPCS[nid].take,'npc');endChunk();return;}
+  const f=target.toLowerCase();
+  const envTake={
+    crowd:'You cannot pocket a coronation crowd, though the thought of removing them somewhere quiet has its appeal.',
+    furnace:'The furnace is a throat of fire. You keep your hands, and your distance.',
+    fire:'Fire declines to be carried, a lesson every child learns once and stewards learn twice.',
+    wall:'The castle wall is six feet of Grelling stone. It stays; you may lean on it and think, which is free.',
+    floor:'The floor is doing important structural work. You leave it to it.',
+    dust:'You could take the dust, but it\'s the arrangement of the dust that matters, not the dust itself. Read it, don\'t pocket it.',
+    dog:'You reach for Aldous the spit-dog and think better of it - he\'s working, and Cook Agnes is watching, and one does not simply abduct a load-bearing hound. Feed him, maybe. Not take him.',
+    pigeon:'The battlements pigeon regards your hand with the contempt of a creature that has out-argued gargoyles. It does not move.',
+    portcullis:'You cannot take a portcullis. Hob would notice within the second, and he is watching, because Hob is always watching.'
+  };
+  for(const[key,resp] of Object.entries(envTake)){const kre=new RegExp('\\b'+key+'\\b');if(kre.test(f)){op(resp,'error');endChunk();return;}}
+  var ff2=f.split(/\s+/).filter(function(w){return w.length>2;});
+  const takeablePool=roomItems(G.location).filter(function(id){return !G.inv.includes(id)&&!ITEMS[id].fixed;});
+  var takeMatches=takeablePool.filter(function(id){
+    var n=ITEMS[id].name.toLowerCase();
+    return n===f||n.includes(f)||ff2.some(function(w){return n.includes(w);});
+  });
+  if(takeMatches.length>1){endChunk();showDisambig(makeDisambigChoices('take',takeMatches,[]));return;}
+  const pool=roomItems(G.location).filter(function(id){return !G.inv.includes(id);});
+  var found=pool.find(function(id){return ITEMS[id].name.toLowerCase()===f;});
+  if(!found)found=pool.find(function(id){var n=ITEMS[id].name.toLowerCase();return n.includes(f)||ff2.every(function(w){return n.includes(w);});});
+  if(!found){
+    const carried=G.inv.find(function(id){var n=ITEMS[id].name.toLowerCase();return n.includes(f)||ff2.every(function(w){return n.includes(w);});});
+    if(carried){op('You\'re already carrying '+itemArt(carried)+'.','system');endChunk();return;}
+    const fk=findFeat(f,G.location);
+    if(fk){op('You can\'t pocket that. Examine it for a closer look, or find something you can actually pick up.','error');endChunk();return;}
+    op('You don\'t see anything like that here to pick up.','error');endChunk();return;
+  }
+  const it=ITEMS[found];
+  if(it.fixed){op(it.take_resp||'It\'s firmly fixed in place.','error');endChunk();return;}
+  G.inv.push(found);ITEMS[found].room=null;
+  op('You take '+itemArt(found)+'.','success');
+  upStatus();endChunk();
+}
+
+function cmdDrop(target){
+  startChunk();const f=target.toLowerCase();const fw=f.split(/\s+/).filter(w=>w.length>2);
+  const idx=G.inv.findIndex(id=>{const n=ITEMS[id].name.toLowerCase();return n.includes(f)||fw.every(w=>n.includes(w));});
+  if(idx<0){op('You\'re not carrying anything like that.','error');endChunk();return;}
+  const id=G.inv[idx];
+  if(['guild_seal','cooks_seal','ledger_line','pawn_ticket','true_garnet','the_crown','garnet_coin','wax_tablet'].includes(id)){
+    op('You\'d better hang on to that - it\'s exactly the sort of thing this morning is going to need.','system');endChunk();return;
+  }
+  G.inv.splice(idx,1);ITEMS[id].room=G.location;
+  op('You set down '+itemArt(id)+'.');upStatus();endChunk();
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   THE INTERLOCKING PUZZLE CHAIN
+   Linchpin: assemble the GUILD SEAL from three tokens (sealing-wax, ledger-line, pawn-ticket),
+   then confront the goldsmith. This fans out into three order-independent threads:
+     PROOF     (dust_read + used_squint + copied_ledger + found_receipt -> thread_proof)
+     OBJECT    (redeem true garnet, mend the crown -> crown_mended)
+     CONFESSION(bring proof to Barrow -> barrow_confessed)
+   Convergence: all three -> coronation_ready -> Grim reacts -> present the crown to win.
+   Best ending gated on 2-of-3 kindnesses: kind_dog, kind_pardoner, kind_alms.
+   ══════════════════════════════════════════════════════════════════ */
+
+function kindnessCount(){return (G.flags.kind_dog?1:0)+(G.flags.kind_pardoner?1:0)+(G.flags.kind_alms?1:0);}
+
+/* ── KINDNESS 1: feed the spit-dog (unlocks the sealing-wax token from Agnes) ── */
+function doFeedDog(){
+  startChunk('Aldous');
+  if(G.location!=='kitchens'){op('Aldous the spit-dog is in the kitchens, turning his wheel.','error');endChunk();return;}
+  if(G.flags.kind_dog){op('Aldous has been fed and regards you, briefly, as the finest human he has met all week - a low bar, but sincerely meant. His tail thumps once against the wheel.','system');endChunk();return;}
+  /* The player's own loaf if they have it; otherwise Agnes has bread going spare - so the dog
+     (and thus the sealing-wax) can never be soft-locked by having given the loaf away as alms. */
+  var usedOwn=G.inv.includes('manchet_loaf');
+  op(usedOwn
+    ?'You break your stale manchet and hold it down to Aldous. The little dog stops his eternal wheel, takes the bread with grave courtesy, and - this is the part that undoes you - looks up at you afterwards with such uncomplicated gratitude that you have to clear your throat and blame the smoke.'
+    :'"Here," says Cook Agnes, seeing your empty hands and shoving a heel of kitchen bread at you, "there\'s always bread going spare in MY kitchen." You break it and hold it down to Aldous, who stops his eternal wheel, takes it with grave courtesy, and looks up at you afterwards with such uncomplicated gratitude that you have to clear your throat and blame the smoke.','success');
+  op('Cook Agnes, watching, softens like butter by the fire. "Well," she says gruffly. "WELL. A man who feeds a dog when he\'s troubles of his own." She presses the warm dab of green sealing-wax into your hand. "There. The swan-mark. Show it to Orfevre and he\'ll know you come on castle business. And Wyn - " she looks almost shy " - thank you. For my Aldous."','npc');
+  if(usedOwn){G.inv=G.inv.filter(id=>id!=='manchet_loaf');ITEMS.manchet_loaf.room=null;}
+  G.inv.push('cooks_seal');ITEMS.cooks_seal.room=null;
+  G.flags.kind_dog=true;G.flags.agnes_kindness=true;
+  addScore(4,'fed Aldous the spit-dog (a kindness)');
+  op('You now carry the castle\'s sealing-wax - one of the three things you\'ll need to make the goldsmith talk. (The gate-ward\'s ledger-line and the alehouse pawn-ticket are the other two.)','items');
+  tryAssembleSeal();
+  upStatus();endChunk();
+}
+
+/* ── KINDNESS 2: spare the pardoner (choice during his arc) ── */
+/* handled inline in cmdTalk / tryQuirky via SPARE / DENOUNCE */
+
+/* ── KINDNESS 3: give bread at the dole-window to the town's poor ── */
+function doGiveAlms(){
+  startChunk('The dole-window');
+  if(G.location!=='almonry'){op('The dole-window is in the almonry.','error');endChunk();return;}
+  if(G.flags.kind_alms){op('The old woman at the dole-window has her bread and her blessing on you, which she gives freely and at length. The dog has half the bread. Everyone is, for a moment, all right.','system');endChunk();return;}
+  /* The almonry hands out its OWN dole bread - the kindness never costs the player their loaf,
+     so it can't compete with feeding the dog. It's a mercy of distribution, not sacrifice. */
+  op('At the dole-window an old woman waits with a patience that has outlasted three kings, a dog at her heel. There is a basket of the almonry\'s own dole bread to hand - the leavings of the high table, meant for exactly this - and you take a loaf and pass it out through the hatch to her. She takes it with both hands and looks at you as though you\'d handed her the crown itself, which, you reflect, you\'d have far more trouble finding.','success');
+  op('"Bless you, master," she says. "Bless your house and your name." It costs you nothing, and is worth, you find, a great deal.','npc');
+  G.flags.kind_alms=true;
+  addScore(4,'fed the poor at the dole-window (a kindness)');
+  upStatus();endChunk();
+}
+
+/* ── SUB-CHAIN: assemble the guild seal once all three tokens are held ── */
+function tryAssembleSeal(){
+  if(G.flags.have_seal)return false;
+  if(G.inv.includes('cooks_seal')&&G.inv.includes('ledger_line')&&G.inv.includes('pawn_ticket')){
+    G.inv=G.inv.filter(id=>id!=='cooks_seal'&&id!=='ledger_line'&&id!=='pawn_ticket');
+    ITEMS.cooks_seal.room=null;ITEMS.ledger_line.room=null;ITEMS.pawn_ticket.room=null;
+    G.inv.push('guild_seal');ITEMS.guild_seal.room=null;G.flags.have_seal=true;
+    op('You gather the three tokens together and the argument assembles itself in your hands: the castle\'s wax swan (this is official), the copied ledger-line (this is provable), and the greasy pawn-ticket (this, Master Orfevre, is entirely your own doing). Held as one, they are a key that opens a man instead of a lock.','success');
+    addScore(8,'assembled the goldsmiths\' guild seal - the linchpin');
+    return true;
+  }
+  return false;
+}
+
+/* ── LINCHPIN CONFRONTATION: show the seal to Orfevre; he cracks ── */
+function cmdShowSeal(){
+  startChunk('Master Orfevre');
+  if(G.location!=='goldsmith'){op('There\'s no one here to show it to. Master Orfevre keeps his workshop off the market square.','error');endChunk();return;}
+  if(G.flags.orfevre_cracked){
+    op('Orfevre has already crumbled; no need to show him the seal twice. He\'s being helpfulness itself now. Ask him about the crown, or the stone.','system');endChunk();return;
+  }
+  if(!G.inv.includes('guild_seal')){
+    if(G.inv.includes('cooks_seal')||G.inv.includes('ledger_line')||G.inv.includes('pawn_ticket')){
+      op('You have a piece of the argument, but not all of it. Orfevre will wriggle out of anything less than the whole. You need the castle\'s sealing-wax, the gate-ward\'s ledger-line, AND the alehouse pawn-ticket - all three - before he\'ll stop smiling.','error');endChunk();return;
+    }
+    op('You\'ve nothing yet to make the goldsmith drop his guard. Gather your evidence first.','error');endChunk();return;
+  }
+  ohr();
+  op('You lay the guild seal on the bench between you: the swan, the ledger-line, the pawn-ticket, side by side. You say nothing. You have learned, from Barrow, that the most frightening thing a steward can do is simply arrange the facts and wait.','system');
+  op('Orfevre looks at them. The smile goes out of him like a snuffed candle. He sits, rather suddenly, on his stool.','npc');
+  op('"...Ah," he says. "You have been thorough." He passes a gold-dusted hand over his face. "Yes. Yes, all right. The Seneschal brought me the crown three days past - the great garnet had come loose, he couldn\'t bear the Archbishop to see the old jewel failing, wanted it re-set quiet. And I - " he swallows " - I was in debt. Deep. The dice. I set a paste stone in the crown to buy time, and I pawned the true garnet to cover what I owed, and I told myself I\'d redeem it before anyone knew, and instead here you are, and the whole thing is - " he gestures helplessly " - sugar and paste and lies, all the way down."','npc');
+  ohr();
+  op('Master Orfevre is yours now. He\'ll help you set it right - if you\'ll let him.','success');
+  G.flags.orfevre_cracked=true;
+  addScore(10,'broke the goldsmith with the guild seal');
+  op('Ask him to mend the crown (you\'ll need the true garnet back from the alehouse pawn first), or ask what he knows.','system');
+  upStatus();endChunk();
+}
+
+/* ── OBJECT THREAD: redeem the true garnet, then mend the crown ── */
+function cmdRedeemGarnet(){
+  startChunk('The back room');
+  if(G.location!=='alehouse'){op('The pawn is held in the back room of the Drowned Rat. You\'ll redeem it there.','error');endChunk();return;}
+  if(G.inv.includes('true_garnet')||G.flags.crown_mended){op('You\'ve already redeemed the true garnet from the pawn. The potboy is still counting his good fortune.','system');endChunk();return;}
+  if(!G.flags.pawn_found&&!G.inv.includes('pawn_ticket')){op('You don\'t yet know what\'s pawned here or why. Talk to the minstrel - he saw the whole sorry business.','error');endChunk();return;}
+  if(!G.flags.orfevre_cracked){op('You could try to redeem the pawn, but the ticket\'s in the goldsmith\'s name and the potboy won\'t release the stone to a stranger. Get Orfevre to own up first - then the redemption\'s yours to make, on his coin.','error');endChunk();return;}
+  op('Armed with the goldsmith\'s own confession and the goldsmith\'s own purse (surrendered with a whimper), you present the pawn-ticket to the potboy. He checks it against his nail of tickets, bites the coin, and - with the reluctance of a man handing back something he\'d already spent in his head - produces the true garnet of Grelling from a filthy rag.','success');
+  op('It sits in your palm, dark as old wine, warm as guilt, and worth more than the entire street it\'s been languishing in. The most valuable thing in the kingdom, retrieved from behind an alehouse bar. There\'s a ballad in it, and the minstrel will certainly find it.','system');
+  G.inv.push('true_garnet');ITEMS.true_garnet.room=null;G.flags.pawn_redeemed=true;
+  addScore(8,'redeemed the true garnet from the pawn');
+  op('Now take the true stone to Orfevre, and have him set it back where it belongs. Try MEND CROWN at the goldsmith\'s.','system');
+  upStatus();endChunk();
+}
+function cmdMendCrown(){
+  startChunk('The mending');
+  if(G.location!=='goldsmith'){op('The crown must be mended at the goldsmith\'s bench.','error');endChunk();return;}
+  if(G.flags.crown_mended){op('The crown is mended - the true garnet burns in its front, honest at last. Get it up to the castle.','system');endChunk();return;}
+  if(!G.flags.orfevre_cracked){op('Orfevre is still all smiles and denials. He\'ll not touch the crown for you until he\'s admitted he touched it in the first place. Show him the guild seal.','error');endChunk();return;}
+  if(!G.inv.includes('true_garnet')){op('You\'ve nothing to set. The true garnet is still in pawn at the Drowned Rat - redeem it first (you\'ve Orfevre\'s confession and his coin now; the potboy will release it).','error');endChunk();return;}
+  op('Orfevre takes the crown from its hiding-place behind the furnace and the true garnet from your hand, and for a little while he is simply a craftsman again - the paste stone eased out, the setting warmed, the great garnet seated home with three taps of a tiny hammer and a held breath.','system');
+  op('"There," he says softly, and something eases in his ruined morning. "That\'s how she should be. That\'s how she\'s been for two hundred years, before I - " He doesn\'t finish. He hands you the Crown of Grelling, whole and true and heavy with more than gold.','npc');
+  op('You now carry the true Crown of Grelling, mended and ready for a royal head.','success');
+  G.inv=G.inv.filter(id=>id!=='true_garnet');ITEMS.true_garnet.room=null;
+  G.inv.push('the_crown');ITEMS.the_crown.room=null;
+  G.flags.crown_mended=true;
+  addScore(10,'saw the true crown mended');
+  checkCoronationReady();
+  upStatus();endChunk();
+}
+
+/* ── PROOF THREAD: the evidence is gathered by reading the scene (dust+squint) and the papers ── */
+function checkProofThread(){
+  if(G.flags.thread_proof)return;
+  /* Proof is "complete" once you've read the reliquary, used the squint, AND hold the documentary evidence */
+  if(G.flags.dust_read&&G.flags.used_squint&&G.flags.found_receipt&&G.flags.copied_ledger){
+    G.flags.thread_proof=true;
+    addScore(8,'assembled the full proof of what happened to the crown');
+    checkCoronationReady();
+  }
+}
+
+/* ── CONFESSION THREAD: bring the proof to Barrow so he owns it himself ── */
+function doBarrowConfess(){
+  startChunk('Seneschal Barrow');
+  if(G.location!=='solar'){op('Barrow is in his solar, performing his illness.','error');endChunk();return;}
+  if(G.flags.barrow_confessed){
+    op('Barrow sits up, the cloth cast aside, the pretence over. "It\'s in your hands now, Wyn," he says quietly. "Whatever you decide. I\'ll not fight it." He manages a tired, fond smile. "You were always going to be better at this than me. That\'s why I feared you finding out."','npc');endChunk();return;
+  }
+  var haveProof=G.flags.found_receipt&&G.flags.copied_ledger;
+  if(!haveProof){
+    op('You could accuse him - but Barrow has run this castle on appearances for thirty years, and he\'ll deflect a bare accusation all morning. You need the truth in your HANDS: the goldsmith\'s receipt from his own desk, and the gate-ward\'s ledger-line. Bring him proof he can\'t wave away, and he\'ll drop the act.','error');endChunk();return;
+  }
+  ohr();
+  op('You don\'t shout. You learned better from him. You simply lay it out on the counterpane: the goldsmith\'s receipt in his own keeping, the gate-ward\'s ledger-line - one crown out, one sugar crown in, by the Seneschal\'s hand. And then you wait, the way he taught you.','system');
+  op('For a long moment Barrow looks at the papers. Then he takes the cloth from his brow, folds it neatly, and sets it aside - and with it, thirty years of performance.','npc');
+  op('"I couldn\'t let him see it failing," he says, and his voice has no pretence left in it, only tiredness. "The Archbishop. The great garnet, wobbling in its socket like an old man\'s tooth. Six hundred years the Grellings have held this castle, Wyn, and the motto over the hearth says I HOLD WHAT I HOLD, and I could not bear - I could NOT bear - for the crown to come loose on MY watch. So I took it to be mended quiet, and I put Agnes\'s sugar crown in its place, and I told no one, and I hid in this bed like a boy who\'s broken a window." He laughs, wetly. "Pride. All of it, pride. The oldest sin and the stupidest, and I taught you to see straight through it, and of course you did."','npc');
+  ohr();
+  op('"So," says Barrow. "You have the crown - or you will - and you have the truth, and you have ME, bang to rights. The question the whole morning has really been asking is what YOU\'LL do with it now. And I find I trust you to answer it better than I would." He lies back. "It\'s your coronation to save, lad. Go and save it however you see fit."','npc');
+  G.flags.barrow_confessed=true;
+  if(NPCS.barrow){NPCS.barrow.wandered=false;NPCS.barrow.spoken=true;}
+  addScore(12,'brought Seneschal Barrow to confess it himself');
+  checkCoronationReady();
+  upStatus();endChunk();
+}
+
+/* ── GRIM'S ONE REACTION (react-once fixed NPC) ── */
+function grimReactsAtEndgame(){
+  if(G.flags.grim_reacted)return;
+  G.flags.grim_reacted=true;
+  /* fires as a delayed beat when convergence completes, IF the player is on the battlements;
+     otherwise it's stored and delivered next time they visit / talk to Grim. */
+}
+
+/* ── CONVERGENCE ── (re-checked at the END of every thread-completing command + at the win trigger) */
+function checkCoronationReady(){
+  checkProofThread();
+  if(G.flags.thread_proof&&G.flags.crown_mended&&G.flags.barrow_confessed&&!G.flags.coronation_ready){
+    G.flags.coronation_ready=true;
+    grimReactsAtEndgame();
+    setTimeout(function(){
+      startChunk('The pieces come together');
+      op('You stand still for a moment and feel the whole tangled morning resolve, like a knot suddenly understood: the crown is mended and in your hands; the truth is proven, in wax and vellum; and the proud old man who started all this has said the words himself.','system');
+      op('The garnet is home. The lie is undone. The Seneschal has confessed. There is nothing left to gather.','success');
+      op('All that remains is to decide HOW this coronation goes ahead - and to carry the true crown to the chapel altar, where the Archbishop waits, and PRESENT it. The bells are moments from ringing.','success');
+      op('(How you handle it may depend on the mercies you\'ve shown along the way. Type THINK to weigh your morning.)','system');
+      upStatus();endChunk();
+    },120);
+  }
+}
+
+/* ── THE ENDING (three branches; best gated on 2-of-3 kindnesses) ── */
+function doWin(branch){
+  G.flags.coronation_done=true;
+  var k=kindnessCount();
+  startChunk('The Crooked Crown');ohr();
+  op('You carry the true Crown of Grelling into the chapel, where the Archbishop of Wenlock has just arrived, mitre slightly askew from the road, entirely unaware how close his big day came to having no hat at all. You set the crown on the altar cushion. The garnet catches the candlelight and burns like a small honest fire. The bells begin.','system');
+  ohr();
+  if(branch==='honest'){
+    op('You tell them the truth. All of it. Standing in the chapel with the crown between you, you lay out the whole crooked morning - the loose stone, the proud old man, the gambling goldsmith, the sugar crown - plainly and without malice.','system');
+    op('There is uproar, of course. There is always uproar. But the truth, spoken kindly, has a way of taking the poison out of a scandal; and when the Archbishop understands that the crown was not stolen but MENDED, and stands before him now truer than it has been in years, he decides - being a politician as much as a priest - that a story of loyalty and repair suits a coronation far better than a hanging. The King is crowned. Barrow keeps his post, chastened. Orfevre keeps his hands, and his debt, and a lesson.','success');
+  }else if(branch==='merciful'){
+    op('You give them a kinder truth than the whole one. The crown, you announce, was taken for safekeeping and cleaning before the great day - which is not a lie, merely a truth wearing its Sunday clothes - and here it is, restored and gleaming. You let the proud old man keep his dignity, the goldsmith keep his name, and the morning keep its secrets.','system');
+    op('The Archbishop, who has secrets of his own and no wish to examine anyone\'s too closely, accepts the tidy version gratefully. The King is crowned beneath a crown truer than the court will ever know it nearly lost. And a proud old Seneschal, watching from a solar window, understands that the boy he taught has surpassed him in the one art that matters most in a great house: knowing which truths to tell, and to whom, and how gently.','success');
+  }else{ /* expedient */
+    op('You do the fast thing, the steward\'s thing: you get the crown onto the altar, the King onto the throne, and the questions safely postponed until after everyone\'s had a drink. Blame can be apportioned tomorrow; today there is a coronation to deliver, and deliver it you do, smooth as oiled hinges.','system');
+    op('It works. It always works. The King is crowned, the crowd is fed, the Archbishop is on the road home before anyone thinks to ask an awkward question. You have saved the day the way you\'ve saved a hundred lesser days - by sheer competent momentum. Only later, in the quiet, do you wonder what it cost, and who paid it, and whether the proud old man in the solar was the only one in Grelling holding something too tightly.','success');
+  }
+  ohr();
+  /* Kindness-gated coda (best ending: 2 of 3 mercies) */
+  if(k>=2){
+    op('And afterward, in the emptying chapel, the small kindnesses of your morning come quietly home to roost. '+
+       (G.flags.kind_dog?'Cook Agnes sends up, unasked, the finest plate of food you\'ve eaten in your life, "for the man who fed my dog". ':'')+
+       (G.flags.kind_alms?'The old woman from the dole-window has told the whole town of the steward who handed her bread on coronation day, and the town, which loves a scandal, finds it loves a small mercy even more. ':'')+
+       (G.flags.kind_pardoner?'And a certain pardoner, spared your report, has let it be known in every tavern in three counties that Wyn Tolliver is "a Christian gentleman and no informer" - which is worth, in this country, more than gold. ':''),'system');
+    op('You realise, with some astonishment, that you are no longer merely the man who gets blamed. Somewhere in the fetching and carrying and noticing, you became the man they trust to hold what matters - and, unlike the crown, you did not come loose.','success');
+    op('TENEO QUOD TENEO. You hold what you hold. And this morning, for once, you held it all - and let no one fall.','success');
+    G.flags.best_ending=true;
+    addScore(20,'saved the coronation AND kept faith with the small folk (the best ending)');
+  }else{
+    op('The coronation is saved, the crown is true, and the day is yours - a real and solid triumph, whatever tomorrow makes of it. If there is a faint sense of roads not taken - a dog unfed, a beggar unnoticed, a mercy not shown in the rush - well. A steward learns to live with the small ledger of things left undone. Most of them do.','system');
+    op('The King is crowned beneath the mended crown. You did the great thing. That it might have been done with a little more kindness along the way is a thought for a quieter morning than this one.','success');
+    addScore(15,'saved the coronation of Grelling');
+  }
+  ohr();
+  op('THE CROOKED CROWN','success');ohr();
+  op('Final score: '+G.score+' / '+MAXSCORE+' in '+G.turns+' turns.'+(G.flags.best_ending?' (The best ending - well held.)':''),'score');
+  op('Type RESTART to hold the morning again.','system');
+  G.gameOver=true;upStatus();endChunk();
+}
+
+/* Decide/branch at the moment of presenting the crown */
+function presentCrown(choiceRaw){
+  if(!G.flags.coronation_ready){
+    startChunk();
+    op('You\'re not ready to present the crown yet. The crown must be mended and in your hands, the truth must be proven, and the Seneschal must have confessed it himself. Type THINK to see what remains.','error');endChunk();return;
+  }
+  if(!G.inv.includes('the_crown')){
+    startChunk();op('You haven\'t the crown to present. It\'s been mended - fetch it and bring it to the chapel altar.','error');endChunk();return;
+  }
+  var c=(choiceRaw||'').toLowerCase();
+  var branch=null;
+  if(inc(c,'honest')||inc(c,'truth')||inc(c,'true')||inc(c,'confess')||inc(c,'tell all')||inc(c,'whole truth')||inc(c,'expose'))branch='honest';
+  else if(inc(c,'merci')||inc(c,'kind')||inc(c,'gentle')||inc(c,'spare')||inc(c,'protect')||inc(c,'shield')||inc(c,'cover'))branch='merciful';
+  else if(inc(c,'expedient')||inc(c,'quiet')||inc(c,'quick')||inc(c,'smooth')||inc(c,'fast')||inc(c,'bury')||inc(c,'postpone')||inc(c,'nothing'))branch='expedient';
+  if(!branch){
+    /* first present with no qualifier: offer the choice */
+    startChunk('How will you handle it?');
+    op('You stand at the altar with the true crown in your hands and the Archbishop before you and the whole morning\'s tangle resolved. How you present it is the last thing left to decide:','system');
+    op('- PRESENT THE CROWN HONESTLY: tell the whole truth, plainly and kindly, and let it fall where it will.','system');
+    op('- PRESENT THE CROWN MERCIFULLY: give a kinder, tidier truth that spares the proud old man and the ruined goldsmith.','system');
+    op('- PRESENT THE CROWN QUIETLY (expedient): get the crowning done, smooth and fast, and postpone every awkward question.','system');
+    op('(Type one of those, e.g. PRESENT CROWN HONESTLY. Type THINK to weigh your morning first.)','system');
+    endChunk();return;
+  }
+  doWin(branch);
+}
+
+/* ── NPC CONVERSATION ── */
+function cmdTalk(target){
+  startChunk();
+  /* In the almonry, attempting to talk before the almoner's revealed finds him */
+  if(G.location==='almonry'&&!G.flags.knows_almoner_hiding){
+    revealAlmoner();endChunk();return;
+  }
+  let nid=findNPC(target);
+  if(!nid){
+    /* default to the sole visible NPC in the room, if any */
+    var here=(ROOMS[G.location].npcs||[]).filter(function(n){
+      if(n==='almoner'&&!G.flags.knows_almoner_hiding)return false;
+      return NPCS[n]&&!NPCS[n].wandered;
+    });
+    if(here.length===1)nid=here[0];
+  }
+  if(!nid){op('There\'s nobody here to talk to.','error');endChunk();return;}
+  const npc=NPCS[nid];
+  if(!npc.rooms.includes(G.location)){op(npc.name+' isn\'t here.','error');endChunk();return;}
+  if(npc.wandered&&nid!=='grim'&&nid!=='barrow'){op(npc.wander_off,'npc');endChunk();return;}
+
+  /* greet phase */
+  if(!npc.spoken){
+    const gi=npc.greetIdx||0;op(npc.greet[gi],'npc');npc.greetIdx=gi+1;
+    if(npc.greetIdx>=npc.greet.length)npc.spoken=true;
+    endChunk();return;
+  }
+
+  /* talk phase — resolve dynamic talk arrays + sentinels */
+  let arr=typeof npc.talk==='function'?npc.talk():npc.talk;
+
+  /* sentinels that trigger trades / state changes */
+  if(arr==='__GIVE_SEAL__'){
+    op('"You did right by my Aldous," says Agnes, "so here - the swan-mark, as promised." (You already have it. Go and use it.)','npc');endChunk();return;
+  }
+  if(arr==='__ORFEVRE_CRACK__'){endChunk();cmdShowSeal();return;}
+  if(arr==='__ORFEVRE_HELP__'){
+    op('"Ask, and I\'ll answer straight, for once in my life," says Orfevre. "The true garnet\'s pawned at the Drowned Rat - redeem it (my coin, my shame) and bring it back, and I\'ll set it right with my own hands. Try MEND CROWN once you\'ve the stone."','npc');endChunk();return;
+  }
+  if(arr==='__BARROW_CONFESS__'){endChunk();doBarrowConfess();return;}
+
+  if(!arr){op(npc.name+' has nothing to add just now.','npc');endChunk();return;}
+
+  /* HOB: the ledger-line is granted on the 3rd talk-beat (idx 2). Grant BEFORE any flag can
+     shrink the talk() array, driving off a fixed index rather than arr.length. */
+  if(nid==='hob'){
+    const idx=npc.talkCount;
+    if(!G.flags.copied_ledger){
+      if(idx<3){op(arr[Math.min(idx,arr.length-1)],'npc');npc.talkCount++;}
+      if(npc.talkCount>=3&&!G.flags.copied_ledger){
+        G.flags.copied_ledger=true;
+        G.inv.push('ledger_line');ITEMS.ledger_line.room=null;
+        op('You now carry the copied ledger-line - proof, in Hob\'s own hand, of what left the castle and in whose name.','items');
+        addScore(6,'won the ledger-line from Gate-ward Hob');
+        tryAssembleSeal();checkCoronationReady();
+      }
+      endChunk();return;
+    }
+    op(arr[0],'npc');endChunk();return;
+  }
+
+  /* MINSTREL: pawn-ticket granted on the 3rd talk-beat. pawn_found (which shrinks talk()) is set
+     only at grant time, so the clue lines all show first. */
+  if(nid==='minstrel'){
+    const idx=npc.talkCount;
+    if(!G.inv.includes('pawn_ticket')&&!G.flags.pawn_found){
+      if(idx<3){op(arr[Math.min(idx,arr.length-1)],'npc');npc.talkCount++;}
+      if(npc.talkCount>=3){
+        G.flags.pawn_found=true;
+        G.inv.push('pawn_ticket');ITEMS.pawn_ticket.room=null;
+        op('You take the greasy pawn-ticket from the potboy\'s nail. One of your three tokens - and the thread that leads to the true garnet.','items');
+        addScore(6,'got the pawn-ticket (and the minstrel\'s trust) at the alehouse');
+        tryAssembleSeal();
+      }
+      endChunk();return;
+    }
+    op(arr[0],'npc');endChunk();return;
+  }
+
+  /* PARDONER: on the final beat, he leaves the SPARE/DENOUNCE choice open (resolved via tryQuirky) */
+  if(nid==='pardoner'){
+    const idx=npc.talkCount;
+    if(idx<arr.length){
+      op(arr[idx],'npc');npc.talkCount++;
+      if(idx>=1&&!G.flags.pardoner_tip){G.flags.pardoner_tip=true;addScore(4,'learned someone is hiding in the almonry');}
+      endChunk();return;
+    }
+    op('The pardoner waits on your judgement of him. SPARE him, or DENOUNCE him - your soul, your choice.','npc');endChunk();return;
+  }
+
+  /* ALMONER: confiding sets the confession-thread groundwork + points at Barrow */
+  if(nid==='almoner'){
+    const idx=npc.talkCount;
+    if(idx<arr.length){
+      op(arr[idx],'npc');npc.talkCount++;
+      if(idx===arr.length-1&&!G.flags.almoner_confided){
+        G.flags.almoner_confided=true;
+        addScore(6,'heard Brother Cuthbert name the Seneschal');
+      }
+      endChunk();return;
+    }
+    op(npc.wander_off,'npc');endChunk();return;
+  }
+
+  /* BARROW: pre-confession deflections cycle; confession happens via sentinel above */
+  if(nid==='barrow'){
+    if(npc.talkCount<arr.length){op(arr[npc.talkCount],'npc');npc.talkCount++;}
+    else op(arr[arr.length-1],'npc');
+    endChunk();return;
+  }
+
+  /* AGNES / ORFEVRE / GRIM generic multi-stage */
+  if(npc.talkCount<arr.length){op(arr[npc.talkCount],'npc');npc.talkCount++;}
+  else op(arr[arr.length-1],'npc');
+  endChunk();
+}
+
+/* ── GIVE / SHOW ── */
+function cmdGive(raw){
+  startChunk();const lo=raw.toLowerCase();
+  /* feed the dog */
+  if(G.location==='kitchens'&&(inc(lo,'dog')||inc(lo,'aldous'))&&(inc(lo,'bread')||inc(lo,'manchet')||inc(lo,'loaf')||inc(lo,'feed'))){endChunk();doFeedDog();return;}
+  if(G.location==='kitchens'&&(inc(lo,'dog')||inc(lo,'aldous'))){endChunk();doFeedDog();return;}
+  /* alms at the dole-window */
+  if(G.location==='almonry'&&(inc(lo,'bread')||inc(lo,'loaf')||inc(lo,'dole')||inc(lo,'alms')||inc(lo,'poor')||inc(lo,'woman')||inc(lo,'beggar'))){endChunk();doGiveAlms();return;}
+  /* show the seal to Orfevre */
+  if(G.location==='goldsmith'&&(inc(lo,'seal')||inc(lo,'token')||inc(lo,'evidence')||inc(lo,'proof')||inc(lo,'wax')||inc(lo,'ticket')||inc(lo,'ledger')||inc(lo,'orfevre')||inc(lo,'goldsmith'))){endChunk();cmdShowSeal();return;}
+  /* present proof to Barrow */
+  if(G.location==='solar'&&(inc(lo,'proof')||inc(lo,'receipt')||inc(lo,'ledger')||inc(lo,'evidence')||inc(lo,'barrow')||inc(lo,'papers'))){endChunk();doBarrowConfess();return;}
+  /* present the crown */
+  if(G.location==='chapel'&&(inc(lo,'crown'))){endChunk();presentCrown(lo);return;}
+  op('Nobody here wants that from you just now. (Try TALK, or a specific action like SHOW SEAL, GIVE BREAD TO DOG, or PRESENT CROWN.)','system');endChunk();
+}
+
+/* ── USE / COMBINE ── */
+function cmdUse(raw){
+  startChunk();const lo=raw.toLowerCase();
+  /* light the candle (needed in the dark cellars) */
+  if((inc(lo,'candle')||inc(lo,'tallow')||inc(lo,'light'))&&(inc(lo,'light')||inc(lo,'candle')||inc(lo,'lit')||inc(lo,'fire')||inc(lo,'flame'))){
+    endChunk();doLightCandle();return;
+  }
+  /* assemble the seal explicitly */
+  if((inc(lo,'seal')||inc(lo,'token')||inc(lo,'assemble')||inc(lo,'combine'))&&(inc(lo,'assemble')||inc(lo,'combine')||inc(lo,'together')||inc(lo,'make'))){
+    if(tryAssembleSeal()){endChunk();return;}
+    op('You haven\'t all three tokens yet - the sealing-wax, the ledger-line, and the pawn-ticket. Gather them and they\'ll come together on their own.','error');endChunk();return;
+  }
+  if(inc(lo,'seal')&&G.location==='goldsmith'){endChunk();cmdShowSeal();return;}
+  /* redeem / mend natural phrasings */
+  if((inc(lo,'redeem')||inc(lo,'pawn'))&&(inc(lo,'garnet')||inc(lo,'stone')||inc(lo,'ticket'))){endChunk();cmdRedeemGarnet();return;}
+  if((inc(lo,'mend')||inc(lo,'fix')||inc(lo,'set')||inc(lo,'repair'))&&(inc(lo,'crown')||inc(lo,'garnet')||inc(lo,'stone'))){endChunk();cmdMendCrown();return;}
+  /* flavour item uses */
+  const flavourUses={
+    'keys':ITEMS.ring_of_keys.use_resp,'ring of keys':ITEMS.ring_of_keys.use_resp,
+    'candle':ITEMS.tallow_candle.use_resp,'tallow':ITEMS.tallow_candle.use_resp,
+    'manchet':ITEMS.manchet_loaf.use_resp,'loaf':ITEMS.manchet_loaf.use_resp,'bread':ITEMS.manchet_loaf.use_resp,
+    'tablet':ITEMS.wax_tablet.use_resp,'wax tablet':ITEMS.wax_tablet.use_resp,'stylus':ITEMS.wax_tablet.use_resp
+  };
+  for(const[key,resp] of Object.entries(flavourUses)){if(inc(lo,key)&&resp){op(resp,'system');endChunk();return;}}
+  op('You\'re not sure how to use that here - or something\'s missing from the equation. Type HINT if you\'re stuck.','error');endChunk();
+}
+
+function doLightCandle(){
+  startChunk();
+  if(!G.inv.includes('tallow_candle')){op('You\'ve no candle to light.','error');endChunk();return;}
+  if(G.flags.candle_lit){op('Your candle already burns, throwing its small brave circle of light.','system');endChunk();return;}
+  G.flags.candle_lit=true;
+  op('You light the tallow stub - a steward always has the means - and a small warm flame stands up and pushes the dark back to arm\'s length. It smells of burning sheep, which is not pleasant, but is at least illuminating.','success');
+  if(G.location==='cellars'){
+    G.flags.cellar_lit=true;
+    op('The cellar leaps into dim, greasy view around you: the casks, the skull-marked barrel, and - there in the floor - the grated drain, its grate recently shifted. Now you can properly EXAMINE things down here.','system');
+  }else{
+    op('Nowhere here especially needs the light, but you\'ll be glad of it somewhere dark and low. The cellars, perhaps.','system');
+  }
+  endChunk();
+}
+
+/* ── HELP / THINK / HINT ── */
+function cmdHelp(){
+  startChunk('Commands');
+  op('Some of the things you can try - though half the fun is simply attempting something and seeing what the castle makes of it.','system');
+  [['LOOK (L)','Describe where you are.'],['EXAMINE <thing> (X)','Look closely at any item, person, or feature. Examine EVERYTHING.'],
+   ['TAKE <item>','Pick something up.'],['DROP <item>','Put something down.'],
+   ['INVENTORY (I)','List what you\'re carrying.'],['GO <direction>','Move. N, S, E, W, UP, DOWN, or names like GO TO ALEHOUSE.'],
+   ['EXITS','List the ways out of here.'],['WHERE AM I','Your location and exits.'],
+   ['TALK TO <person>','Speak to someone. Always worth doing more than once.'],
+   ['GIVE <item> TO <person>','Hand something over (GIVE BREAD TO DOG).'],
+   ['USE <thing> / LIGHT CANDLE','Use, combine, or operate things.'],
+   ['SHOW SEAL / MEND CROWN / PRESENT CROWN','Specific puzzle actions when the moment comes.'],
+   ['LOOK IN / LOOK UNDER <thing>','Peer into or under things.'],['SMELL / LISTEN','Sense your surroundings.'],
+   ['REPEAT (R)','Repeat the last output.'],['LOAD','Reload your saved game.'],
+   ['RESTART','Begin the morning again.'],['SCORE','Your current score.'],
+   ['THINK','Weigh what you know and what\'s left to do.'],['HINT','A nudge when you\'re stuck.'],['HELP','This list.']
+  ].forEach(function(p){op(p[0]+' - '+p[1]);});
+  op('Progress saves automatically after every command.','system');
+  op('Tip: examine everything, talk to everyone (twice), and be kind where you can - it may matter more than you think.','system');
+  endChunk();
+}
+
+function cmdThink(){
+  startChunk('What you know so far');
+  op('You are Wyn Tolliver, Under-Steward, and the Crown of Grelling is missing from its locked reliquary an hour before a coronation. What you\'ve pieced together: this was no theft. The crown was carried out by someone with a key, to be mended on the quiet, and a sugar copy left in its place. To put it right you must draw three threads together: PROVE what happened, RECOVER and mend the true crown, and get the guilty party to OWN it.');
+  ohr();
+  /* linchpin */
+  if(!G.flags.have_seal&&!G.inv.includes('guild_seal')){
+    op('LINCHPIN - the goldsmith won\'t talk without the guild seal, made of three tokens:','system');
+    op((G.inv.includes('cooks_seal')?'  ✓ ':'  ✗ ')+'the castle sealing-wax (Cook Agnes - do her a small kindness).','system');
+    op((G.flags.copied_ledger?'  ✓ ':'  ✗ ')+'the gate-ward\'s ledger-line (talk Hob round at the gatehouse).','system');
+    op((G.inv.includes('pawn_ticket')?'  ✓ ':'  ✗ ')+'the alehouse pawn-ticket (listen to the minstrel at the Drowned Rat).','system');
+  }else if(!G.flags.orfevre_cracked){
+    op('✓ You have the guild seal. Take it to Master Orfevre at the goldsmith\'s and SHOW SEAL - it\'ll break his smile wide open.','success');
+  }
+  ohr();
+  /* three threads */
+  op(G.flags.thread_proof?'✓ PROOF: You have the whole truth - dust, squint, receipt, and ledger-line.':'✗ PROOF: Read the reliquary (dust & lock), use the chapel SQUINT, find the goldsmith\'s RECEIPT in Barrow\'s desk, and get the gate-ward\'s ledger-line.','system');
+  op(G.flags.crown_mended?'✓ OBJECT: The true crown is mended and in hand.':'✗ OBJECT: Break the goldsmith, REDEEM the true garnet from the alehouse pawn, then MEND CROWN at his bench.','system');
+  op(G.flags.barrow_confessed?'✓ CONFESSION: Seneschal Barrow has confessed it himself.':'✗ CONFESSION: Bring the proof (receipt + ledger-line) up to Barrow in the solar so he owns it himself.','system');
+  ohr();
+  if(G.flags.coronation_ready){
+    op('Everything is gathered. Carry the mended crown to the CHAPEL altar and PRESENT it - honestly, mercifully, or quietly. How you choose may reward the mercies you\'ve shown.','success');
+  }
+  /* kindness ledger */
+  var k=kindnessCount();
+  op('Kindnesses shown: '+k+' of 3 ('+
+     (G.flags.kind_dog?'fed the dog':'—')+', '+
+     (G.flags.kind_alms?'fed the poor':'—')+', '+
+     (G.flags.kind_pardoner?'spared the pardoner':'—')+
+     '). Two or more opens the fullest ending.','system');
+  endChunk();
+}
+
+function cmdHint(){
+  startChunk('Hint');
+  if(G.flags.coronation_ready){
+    op(G.location==='chapel'?'You\'re at the altar with everything gathered. PRESENT THE CROWN - add HONESTLY, MERCIFULLY, or QUIETLY to choose how.':'All three threads are done. Carry the mended crown to the CHAPEL and PRESENT it.','system');
+    endChunk();return;
+  }
+  /* Tier 1: local, someone unspoken here */
+  var here=(ROOMS[G.location].npcs||[]).filter(function(n){
+    if(n==='almoner'&&!G.flags.knows_almoner_hiding)return G.location==='almonry';
+    return NPCS[n]&&!NPCS[n].wandered&&!NPCS[n].spoken;
+  });
+  if(here.length){
+    op(localNudge(),'system');
+    op('(Stuck still? Type HINT again once you\'ve looked around, and I\'ll be more specific. THINK shows the whole picture.)','system');
+    endChunk();return;
+  }
+  if(G.visited.size<4){
+    op(localNudge(),'system');endChunk();return;
+  }
+  /* Tier 2: point at the next mechanical step */
+  if(!G.flags.have_seal&&!G.inv.includes('guild_seal')){
+    if(!G.inv.includes('cooks_seal')){
+      op(G.location==='kitchens'?'Cook Agnes will give you the castle sealing-wax if you show a small kindness first: FEED the spit-dog Aldous with your bread (GIVE BREAD TO DOG).':'You need the castle sealing-wax. Go to the KITCHENS: Cook Agnes will trade it for a kindness to her spit-dog.','system');endChunk();return;
+    }
+    if(!G.flags.copied_ledger){
+      op(G.location==='gatehouse'?'TALK TO Hob - keep talking; on his last word he\'ll copy you the ledger-line, even though the book itself never leaves the desk.':'You need the gate-ward\'s ledger-line. Go to the GATEHOUSE and TALK TO Hob (more than once).','system');endChunk();return;
+    }
+    if(!G.inv.includes('pawn_ticket')){
+      op(G.location==='alehouse'?'TALK TO the minstrel - he only wants to be listened to. Hear him out and he\'ll point you to the pawn-ticket in the back room.':'You need the alehouse pawn-ticket. Go to the DROWNED RAT and TALK TO the minstrel.','system');endChunk();return;
+    }
+    op('You have all three tokens - they should have combined into the guild seal. If not, USE SEAL to assemble them.','system');endChunk();return;
+  }
+  if(!G.flags.orfevre_cracked){
+    op('Take the guild seal to Master Orfevre at the GOLDSMITH\'S and SHOW SEAL. It breaks his composure completely.','system');endChunk();return;
+  }
+  /* threads, in a helpful order */
+  if(!G.flags.crown_mended){
+    if(!G.inv.includes('true_garnet')){
+      op(G.location==='alehouse'?'REDEEM the true garnet from the back-room pawn (you\'ve Orfevre\'s confession and coin now).':'OBJECT thread: go to the DROWNED RAT and REDEEM the true garnet from the pawn.','system');endChunk();return;
+    }
+    op(G.location==='goldsmith'?'MEND CROWN - Orfevre will set the true garnet back into the crown for you now.':'Take the true garnet to the GOLDSMITH\'S and MEND CROWN.','system');endChunk();return;
+  }
+  if(!G.flags.thread_proof){
+    var need=[];
+    if(!G.flags.dust_read)need.push('EXAMINE the dust and lock in the RELIQUARY');
+    if(!G.flags.used_squint)need.push('use the SQUINT in the CHAPEL');
+    if(!G.flags.found_receipt)need.push('find the goldsmith\'s RECEIPT in the desk in Barrow\'s SOLAR');
+    if(!G.flags.copied_ledger)need.push('get the ledger-line from HOB');
+    op('PROOF thread: you still need to '+need.join('; and ')+'.','system');endChunk();return;
+  }
+  if(!G.flags.barrow_confessed){
+    op(G.location==='solar'?'You have the proof. TALK TO Barrow (or SHOW PROOF) - with the receipt and ledger-line in hand, he\'ll drop the act and confess.':'CONFESSION thread: take your proof up to the SOLAR and confront Barrow - he\'ll confess when he sees you can prove it.','system');endChunk();return;
+  }
+  op('You\'re all but done. Type THINK to see the last step.','system');
+  endChunk();
+}
+
+/* Local room nudges (don't spoil the downstream chain) */
+function localNudge(){
+  var n={
+    great_hall:'Start where you stand. EXAMINE the high table and the CROWN on it closely - something about it is very wrong. Then explore: up to the solar, north to the reliquary, east to the chapel, down to the kitchens, south to the town.',
+    reliquary:'EXAMINE the empty cushion, the dust around it, and the LOCK. Read them like a steward reads accounts - they tell you this was no ordinary theft.',
+    solar:'TALK TO Seneschal Barrow (he\'s hiding something behind that illness), and EXAMINE his writing desk - there\'s a paper under the blotter worth reading.',
+    chapel:'TALK TO the chaplain, and put your eye to the odd angled SQUINT in the wall - see where it looks.',
+    battlements:'Take in the VIEW, mind the garderobe, and - why not, the day\'s strange enough - TALK TO Grim the gargoyle.',
+    kitchens:'TALK TO Cook Agnes (she\'ll want a small kindness), EXAMINE the pastry bench, and notice the spit-dog Aldous in his wheel.',
+    cellars:'It\'s dark down here - LIGHT THE CANDLE first, then EXAMINE the casks, the drain, and the Seneschal\'s skull-marked barrel.',
+    gatehouse:'TALK TO Gate-ward Hob (more than once) - his gate-book knows exactly what left the castle this morning.',
+    market_cross:'TALK TO the pardoner - he trades in gossip as readily as pardons, and he\'s seen who\'s where they shouldn\'t be. Lanes lead to the goldsmith and the alehouse; the almonry\'s against the wall.',
+    goldsmith:'TALK TO Master Orfevre - though he won\'t say anything real until you can prove you know it. EXAMINE his bench and furnace.',
+    alehouse:'TALK TO the minstrel - he just wants to be heard, and he saw the whole sorry business at the dice table. EXAMINE the back room.',
+    almonry:'Something here isn\'t right - the stool\'s warm, the room too quiet. EXAMINE the stool and the squint, or just try TALKing; someone\'s closer than they look.'
+  };
+  return n[G.location]||'Have a good look around - EXAMINE things and TALK to anyone here. Type THINK for the bigger picture.';
+}
+
+/* ── QUIRKY / ANTICIPATED COMMANDS ── */
+function tryQuirky(c){
+  /* KINDNESS CHOICE: spare / denounce the pardoner (only meaningful once he's given his tip) */
+  if(G.location==='market_cross'&&NPCS.pardoner.spoken&&!G.flags.pardoner_done&&
+     (wrd(c,'spare','forgive','pardon','let','leave')||inc(c,'spare')||inc(c,'let him go')||inc(c,'let him be')||inc(c,'no report')||inc(c,'not report'))&&
+     !inc(c,'denounce')){
+    startChunk('The pardoner');
+    op('"I\'ll not report you," you tell the pardoner. "A man has to make his living, and you\'ve dealt me a true card today, which is more than most in fine gowns have managed." His glittering eyes go, for once, genuinely soft.','system');
+    op('"Well," he says, oddly moved. "WELL. A steward with mercy in him. There\'s a rarer relic than any in my bag. I\'ll not forget it, friend - and in this country, a pardoner\'s good word is worth more than you\'d think." He melts into the crowd, and somewhere a small debt is filed in your favour.','npc');
+    G.flags.kind_pardoner=true;G.flags.pardoner_done=true;
+    addScore(4,'spared the pardoner (a kindness)');
+    endChunk();return true;
+  }
+  if(G.location==='market_cross'&&NPCS.pardoner.spoken&&!G.flags.pardoner_done&&
+     (inc(c,'denounce')||inc(c,'report')||inc(c,'arrest')||inc(c,'turn him in')||inc(c,'sheriff')||inc(c,'inform'))){
+    startChunk('The pardoner');
+    op('"I ought to report you," you tell the pardoner, and mean it - an unlicensed seller of fake pardons is exactly the sort of rogue a castle steward is meant to hand to the sheriff. His face closes like a purse.','system');
+    op('"Ah," he says, all warmth gone. "The good castle dog after all. Do your duty, then, and much joy may it bring you." He\'s gone before you can decide whether you meant it, leaving a sour taste and the sense of a small bridge burned. Correct, perhaps. But not kind.','npc');
+    G.flags.pardoner_done=true;G.flags.pardoner_denounced=true;
+    op('(You did the correct thing. It was not a kindness - and this morning, kindnesses may count for more than correctness.)','system');
+    endChunk();return true;
+  }
+  /* FEED DOG / GIVE ALMS natural phrasings */
+  if(G.location==='kitchens'&&(inc(c,'feed')||inc(c,'give'))&&(inc(c,'dog')||inc(c,'aldous')||inc(c,'hound'))){doFeedDog();return true;}
+  if(G.location==='kitchens'&&inc(c,'feed')&&!inc(c,'dog')&&(G.inv.includes('manchet_loaf'))){doFeedDog();return true;}
+  if(G.location==='almonry'&&(inc(c,'feed')||inc(c,'give')||inc(c,'dole')||inc(c,'alms'))&&(inc(c,'poor')||inc(c,'bread')||inc(c,'woman')||inc(c,'beggar')||inc(c,'window')||inc(c,'hungry')||inc(c,'charity'))){doGiveAlms();return true;}
+  /* PRESENT CROWN natural phrasings + the three branch words */
+  if(G.location==='chapel'&&(inc(c,'present')||inc(c,'lay')||inc(c,'place')||inc(c,'set')||inc(c,'offer')||inc(c,'crown the king')||inc(c,'crowning'))&&(inc(c,'crown')||inc(c,'honest')||inc(c,'merci')||inc(c,'quiet')||inc(c,'expedient'))){presentCrown(c);return true;}
+  if(G.location==='chapel'&&(c==='present crown'||c==='present the crown'||c==='crown'||c==='coronation'||c==='begin'||c==='begin coronation')){presentCrown('');return true;}
+  /* SHOW SEAL / MEND / REDEEM shortcuts */
+  if((c==='show seal'||c==='show the seal'||c==='use seal'||c==='present seal')&&G.location==='goldsmith'){cmdShowSeal();return true;}
+  if(c==='mend crown'||c==='fix crown'||c==='repair crown'||c==='set garnet'||c==='set the garnet'){cmdMendCrown();return true;}
+  if(c==='redeem garnet'||c==='redeem the garnet'||c==='redeem stone'||c==='redeem pawn'||c==='pay pawn'){cmdRedeemGarnet();return true;}
+  if(c==='light candle'||c==='light the candle'||c==='light lantern'||c==='make light'){doLightCandle();return true;}
+  /* GRIM's one endgame reaction, if the player comes up here after convergence */
+  if(G.location==='battlements'&&G.flags.coronation_ready&&G.flags.grim_reacted&&!G.flags.grim_spoke&&(wrd(c,'talk','speak','ask')&&(inc(c,'grim')||inc(c,'gargoyle'))||c==='talk'||c==='talk to grim'||c==='talk to gargoyle')){
+    startChunk('Grim');
+    op('You come up to tell Grim - a drainpipe, you remind yourself, merely a drainpipe - that it\'s done. That you found the crown, and the truth, and a way through.','system');
+    op('And for the first and only time in four hundred years, the gargoyle does something other than watch. The wind through his stone throat shapes itself, unmistakably now, into words: "So. The steward held it. Where the family let it fall." A long pause; a runnel of old rainwater tracks down his cheek like the tear he\'s never been able to shed. "I have watched this castle drop everything it was given for four centuries, boy. You are the first to CATCH something. Go down. Be crowned in their memory, if not their gift. And - steward - " the wind almost gentles " - well held."','npc');
+    op('Then he is stone again, and only stone, watching the road. But you don\'t think you imagined it. Not this time.','system');
+    G.flags.grim_spoke=true;addScore(4,'received Grim\'s one blessing in four hundred years');
+    endChunk();return true;
+  }
+  /* LOOK IN / UNDER / BEHIND */
+  if(inc(c,'look in')||inc(c,'look inside')||inc(c,'look under')||inc(c,'look behind')||inc(c,'peer in')||inc(c,'rummage')||inc(c,'search')){
+    if(G.location==='cellars'&&!G.flags.cellar_lit){startChunk();op('It\'s far too dark to search anything down here. LIGHT THE CANDLE first.','error');endChunk();return true;}
+    if(inc(c,'drain')&&G.location==='cellars'){startChunk();cmdExamine('drain');return true;}
+    if(inc(c,'chest')&&G.location==='almonry'){startChunk();cmdExamine('chest');return true;}
+    if(inc(c,'barrel')||inc(c,'cask')){startChunk();op('You peer into a cask. It is, disappointingly, full of exactly what it says: wine, or ale, or in one memorable case the Seneschal\'s watered lie. Nothing hidden but the truth about the vintage.','system');endChunk();return true;}
+    if(inc(c,'furnace')&&G.location==='goldsmith'){startChunk();op(G.flags.orfevre_cracked?'Behind the furnace, in the nook where Orfevre hid it, is exactly where the crown WAS - he\'s produced it now. Nothing left back there but soot and shame.':'You lean toward the furnace nook and Orfevre steps smoothly across. "Careful. Hot." He is hiding something back there, you\'d wager your keys on it - but you\'ll need to break his composure before he\'ll let you look.','system');endChunk();return true;}
+    if(inc(c,'squint')){startChunk();cmdExamine('squint');return true;}
+  }
+  /* SMELL */
+  if(wrd(c,'smell','sniff')){
+    startChunk();
+    var smells={
+      great_hall:'Cold stone, beeswax, wilting rushes, and the specific smell of a feast prepared for people who may not come. Under it all, faintly, sugar - though you couldn\'t say why a hall should smell of sugar. Yet.',
+      reliquary:'Dust, cold wax, and the ghost of a century of incense. And - fainter - the sweetish smell of the sugar crown that stood in the real one\'s place, which no thief would leave behind and no one but a steward would notice.',
+      solar:'Warmed stone, tallow, old parchment, and the sour-sweet reek of a man sweating under too many blankets pretending to a fever he hasn\'t got.',
+      chapel:'Frankincense, candle-smoke, and the cold mineral breath of a very old building that has heard a great many prayers and kept its counsel.',
+      battlements:'Wind, rain on the way, woodsmoke from the town below, and - rising up the garderobe shaft with medieval frankness - the castle\'s honest opinion of everything beneath it. You breathe through your mouth.',
+      kitchens:'Roasting swan, hot sugar, woodsmoke, sweat, and the glorious, ferocious smell of a great kitchen at full war. Your stomach, traitor that it is, growls.',
+      cellars:'Damp stone, spilled wine gone to vinegar, cold earth, and the particular mushroom-dark smell of a place that never sees the sun. Somewhere, faintly, the town ditch.',
+      gatehouse:'Iron, pigeon, wet rope, and the drizzle coming down the murder-holes. Hob smells, appropriately, of ink and rectitude.',
+      market_cross:'Everything at once: pie-meat of dubious ancestry, spilled ale, incense from the pardoner, woodsmoke, wet wool, and the great warm animal reek of a crowd in a holiday mood.',
+      goldsmith:'Hot metal, charcoal, and the faint acrid bite of the acids a goldsmith uses to test what\'s true gold and what\'s only pretending. Fitting, that.',
+      alehouse:'Hops, woodsmoke, spilled ale soaked into a century of rushes, and consequences. Mostly consequences.',
+      almonry:'Coarse bread, cold stone, tallow, and the clean plain smell of charity, which turns out to be much the same as the smell of poverty, only handed the other way through a window.'
+    };
+    op(smells[G.location]||'It smells of old stone and older secrets, which is to say: of Grelling.','system');endChunk();return true;
+  }
+  /* LISTEN */
+  if(wrd(c,'listen','hear')){
+    startChunk();
+    var sounds={
+      great_hall:'Servants\' footsteps, the distant roar of the kitchens below, and - through the high windows - the gathering murmur of the coronation crowd beyond the walls, happy and ignorant.',
+      reliquary:'Nothing. A held, stony silence, as though the room itself is embarrassed to have lost what it was built to keep. Your own heartbeat is very loud in it.',
+      solar:'Barrow\'s breathing - a shade too even for a fever - and, under the window, the ordinary business of a castle that doesn\'t yet know how much trouble it\'s in.',
+      chapel:'The chaplain\'s murmured prayers, the guttering of candles in the draught, and the wind moaning very faintly through the squint, carrying a breath of the courtyard beyond.',
+      battlements:'Wind, rooks, the creak of the banners, and - carried up the road on the breeze - the jingle of the Archbishop\'s approaching harness. Time, in other words. Time approaching.',
+      kitchens:'A glorious din: Agnes bellowing, spits creaking, something boiling over, the spit-dog\'s claws ticking round his wheel, and the whole cheerful violence of a feast being born.',
+      cellars:'Dripping. The settle and tick of old casks. And - if you hold your breath - the faint far-off gurgle of the drain running down and out to the town, a sound that gives you an idea.',
+      gatehouse:'The rattle of the portcullis chain in the wind, pigeons in the vault, Hob\'s pen scratching, and the crowd streaming through beneath the raised iron teeth.',
+      market_cross:'A hundred conversations, the pie-seller crying his wares, a ballad from the alehouse door, coins, laughter, and the particular hum of a town on a holiday it hasn\'t yet learned is going wrong.',
+      goldsmith:'The roar of the furnace, the tap-tap-tap of a tiny hammer on gold, and the careful, measured breathing of a man choosing his words the way he chooses his stones.',
+      alehouse:'The minstrel\'s two brave strings, the murmur of the dice-players in the back, the ale-wife\'s laugh, and the low steady tide of a room full of people telling each other things they shouldn\'t.',
+      almonry:'The soft anxious breathing of someone trying very hard to be silent, the town beyond the dole-window, and a monk\'s whispered prayer that keeps snagging on the same guilty word.'
+    };
+    op(sounds[G.location]||'You listen. The castle breathes around you, keeping its secrets.','system');endChunk();return true;
+  }
+  /* SILLY / EASTER EGGS */
+  if(c==='xyzzy'||c==='plugh'||c==='plover'){startChunk();op('A hollow voice echoes off the old stones: "Wrong castle, steward." Somewhere, Grim the gargoyle is almost certainly smirking.','system');endChunk();return true;}
+  if(wrd(c,'wait')||c==='z'||c==='pause'){startChunk();op(rnd(['Time passes. The Archbishop\'s dust grows a little larger on the road. Best keep moving.','You wait. The bells do not. Somewhere a crown still needs finding.']),'system');endChunk();return true;}
+  if(wrd(c,'pray','kneel')){startChunk();op(G.location==='chapel'?'You kneel and send up a brief, practical prayer - not for a miracle, just for the wit to fix this yourself. The saints of Grelling, being mostly sheep-bones and rain-water, are unlikely to interfere, which suits you; you\'ve always preferred to do your own saving.':'You offer a short prayer to whatever saint handles missing crowns and impossible mornings. There probably isn\'t one. There\'s a saint for everything else - there\'s literally one for unwanted husbands - so the omission feels pointed.','system');endChunk();return true;}
+  if(wrd(c,'jump','leap','hop')){startChunk();op(G.location==='battlements'?'You look down over the parapet, consider the drop, and step firmly back. Grelling has lost quite enough today without also losing its Under-Steward down the garderobe side of the wall.':'You give a small experimental hop. Gravity, the one law in Grelling that is never bent, notes your effort and declines it.','system');endChunk();return true;}
+  if(wrd(c,'sing','hum','whistle')){startChunk();op('You attempt a snatch of song. A passing scullion looks alarmed, a dog howls, and you are reminded why the family employs a minstrel - a bad one, but still better than you. You stop.','system');endChunk();return true;}
+  if(wrd(c,'dance','caper','jig')){startChunk();op('You essay a small dignified caper. It is neither small nor dignified. Nobody who matters sees, which is the only mercy the morning has so far extended.','system');endChunk();return true;}
+  if(wrd(c,'curse','swear','damn','blast','bloody')){startChunk();op('You let out an oath that would make a stonemason blush. The castle, which has absorbed six centuries of far worse from far grander throats, does not so much as flinch. You feel marginally better and no more crowned.','system');endChunk();return true;}
+  if(wrd(c,'kiss','hug','embrace','cuddle')){
+    startChunk();var nid=findNPC(c.replace(/kiss|hug|embrace|cuddle/g,'').trim());
+    if(nid==='barrow')op('You are not going to embrace a man who\'s just cost you the worst morning of your career, however fond you secretly are of the old fraud. You settle for a firm look. He receives it with dignity.','system');
+    else if(nid==='grim')op('You pat the gargoyle. It is cold, wet, and utterly unmoved, which is, on reflection, the most honest relationship you\'ve had all day.','system');
+    else if(nid)op('You think better of it. This is a coronation, not a village fair, and '+NPCS[nid].name+' would not thank you.','system');
+    else op('There\'s no one here for that, and a steward embracing the furniture is how rumours start.','system');
+    endChunk();return true;}
+  if(wrd(c,'eat','taste','bite','lick')){
+    if(inc(c,'sugar')||inc(c,'crown')){startChunk();op('You break off a discreet point of the sugar crown and eat it. It is stale, gritty, and faintly of gold-leaf, which is to say it tastes exactly like ambition. You feel obscurely that you have eaten evidence, and vow to mention this to no one.','system');endChunk();return true;}
+    if(inc(c,'pie')&&G.location==='market_cross'){startChunk();op('You eye the pie-seller\'s "MEAT PIES - VARIOUS". You have been down this road before. The road did not end well, or quickly. You keep your appetite and your dignity, such as it is.','system');endChunk();return true;}
+    startChunk();op('This is no morning for eating - and most of what\'s to hand is either evidence, someone else\'s, or of a provenance best left uninvestigated.','system');endChunk();return true;}
+  if(wrd(c,'sleep','rest','nap','lie down')){startChunk();op(G.location==='solar'?'You eye Barrow\'s bed with longing. But only one fraudulent invalid per solar, and the post is taken.':'You could rest, but the coronation cannot, and a steward who sleeps through a missing crown is a steward looking for new employment.','system');endChunk();return true;}
+  if(wrd(c,'dig','tunnel')){startChunk();op('You have no spade, no time, and no wish to explain to anyone why the Under-Steward is excavating the castle on coronation morning. You leave the ground undug.','system');endChunk();return true;}
+  return false;
+}
+
+/* ── SAVE / LOAD / RESTART ── */
+function doRestart(){
+  try{localStorage.removeItem('tcc_save');}catch(e){}
+  G.turns=0;G.score=0;G.flags={};G.location='great_hall';
+  G.inv=['ring_of_keys','tallow_candle','manchet_loaf','wax_tablet'];
+  G.visited=new Set();G.gameOver=false;G.awaitingRestartConfirm=false;
+  Object.values(ITEMS).forEach(function(it){if(it._orig!==undefined)it.room=it._orig;});
+  Object.values(NPCS).forEach(function(n){n.spoken=false;n.greetIdx=0;n.talkCount=0;n.wandered=false;});
+  _pendingCmd='';outEl.innerHTML='';srEl.textContent='';
+  upStatus();init();
+}
+function autoSave(){
+  try{
+    var d={turns:G.turns,score:G.score,flags:G.flags,location:G.location,
+      inv:G.inv,visited:[...G.visited],gameOver:G.gameOver,
+      npcState:Object.fromEntries(Object.entries(NPCS).map(function([id,n]){return[id,{spoken:n.spoken,greetIdx:n.greetIdx||0,talkCount:n.talkCount||0,wandered:n.wandered||false}];})),
+      itemRooms:Object.fromEntries(Object.entries(ITEMS).map(function([id,it]){return[id,it.room];}))};
+    localStorage.setItem('tcc_save',JSON.stringify(d));
+  }catch(e){}
+}
+function doLoad(){
+  var raw=localStorage.getItem('tcc_save');if(!raw)return false;
+  var d=JSON.parse(raw);
+  G.turns=d.turns||0;G.score=d.score||0;G.flags=d.flags||{};
+  G.location=d.location||'great_hall';G.inv=d.inv||[];
+  G.visited=new Set(d.visited||[]);G.gameOver=d.gameOver||false;
+  if(d.npcState)Object.entries(d.npcState).forEach(function([id,v]){
+    if(NPCS[id]){NPCS[id].spoken=v.spoken||false;NPCS[id].greetIdx=v.greetIdx||0;NPCS[id].talkCount=v.talkCount||0;NPCS[id].wandered=v.wandered||false;}
+  });
+  if(d.itemRooms)Object.entries(d.itemRooms).forEach(function([id,v]){if(ITEMS[id])ITEMS[id].room=v;});
+  upStatus();return true;
+}
+function cmdLoad(){
+  startChunk();
+  try{
+    if(!doLoad()){op('No saved game found.','error');endChunk();return;}
+    op('Game restored. The morning is still yours to save. Onward.','success');endChunk();descRoom(true);
+  }catch(e){op('Could not load saved game.','error');endChunk();}
+}
+
+/* ── MAIN PARSER ── */
+function parse(raw){
+  if(!raw.trim())return;
+  var cmd=norm(raw);
+  if(_disambigChoices){if(resolveDisambig(cmd))return;}
+  if(G.gameOver&&cmd!=='restart'&&!G.awaitingRestartConfirm){
+    startChunk();op('The coronation is over and the crown is set! Type RESTART to hold the morning again.','system');endChunk();return;
+  }
+  G.turns++;upStatus();autoSave();
+  if(cmd==='repeat'||cmd==='r'||cmd==='again'){
+    srEl.textContent='';void srEl.offsetWidth;srEl.textContent=G.lastText;
+    startChunk('Last output (repeated)');G.lastText.split('\n').filter(s=>s.trim()).forEach(s=>op(s.trim()));endChunk();return;
+  }
+  if(cmd==='restart'){
+    if(G.awaitingRestartConfirm){doRestart();return;}
+    G.awaitingRestartConfirm=true;startChunk();
+    op('Are you sure you want to restart? This will erase all your progress.','error');
+    op('Type YES to confirm, or anything else to cancel.','system');endChunk();return;
+  }
+  if(G.awaitingRestartConfirm){
+    G.awaitingRestartConfirm=false;
+    if(['yes','y','confirm','ok'].includes(cmd)){doRestart();return;}
+    startChunk();op('Restart cancelled. The morning goes on.','system');endChunk();return;
+  }
+  if(cmd==='load'||cmd==='restore'||cmd==='resume'){cmdLoad();return;}
+  if(cmd==='look'||cmd==='l'||cmd==='look around'){cmdLook();return;}
+  if(['hint','help me','i am stuck','stuck','clue',"i'm stuck"].includes(cmd)){cmdHint();return;}
+  if(['inventory','i','inv','items','carried','carrying'].includes(cmd)){cmdInventory();return;}
+  if(['help','h','?','commands'].includes(cmd)){cmdHelp();return;}
+  if(cmd==='exits'||cmd==='where can i go'){cmdExits();return;}
+  if(cmd==='score'||cmd==='points'){startChunk();op('Score: '+G.score+' / '+MAXSCORE+' in '+G.turns+' turns.','score');endChunk();return;}
+  if(['think','ponder','recall','remember','what now','what next'].includes(cmd)){cmdThink();return;}
+  if(cmd==='where am i'||cmd==='location'||cmd==='where are we'){
+    startChunk();op('You are in: '+ROOMS[G.location].name+'.','system');
+    var seen=new Set();var exitLines=[];
+    Object.entries(ROOMS[G.location].exits).forEach(function([dir,dest]){
+      if(!seen.has(dest)&&ROOMS[dest]){seen.add(dest);
+        var sh=Object.entries(ROOMS[G.location].exits).filter(function([,v]){return v===dest;}).sort(function(a,b){return a[0].length-b[0].length;})[0][0];
+        exitLines.push(sh+' - '+ROOMS[dest].name);}
+    });
+    op('Exits: '+exitLines.join(', ')+'.','exits');endChunk();return;
+  }
+  if(['take all','take everything','get all','get everything'].includes(cmd)){
+    var takeable=roomItems(G.location).filter(function(id){return !ITEMS[id].fixed&&!ITEMS[id].hidden;});
+    if(!takeable.length){startChunk();op('Nothing here to pick up.','system');endChunk();return;}
+    startChunk();takeable.forEach(function(id){G.inv.push(id);ITEMS[id].room=null;op('Taken: '+ITEMS[id].name+'.','success');});
+    upStatus();endChunk();return;
+  }
+
+  /* dedicated puzzle verbs (before quirky/generic) */
+  if(cmd==='show seal'||cmd==='show the seal'||cmd==='present seal'){cmdShowSeal();return;}
+  if(cmd==='mend crown'||cmd==='mend the crown'||cmd==='fix crown'||cmd==='repair crown'){cmdMendCrown();return;}
+  if(cmd==='redeem garnet'||cmd==='redeem the garnet'||cmd==='redeem pawn'||cmd==='redeem stone'){cmdRedeemGarnet();return;}
+  if(cmd==='present crown'||cmd==='present the crown'){presentCrown('');return;}
+  if(cmd==='assemble seal'||cmd==='make seal'||cmd==='combine tokens'){if(!tryAssembleSeal()){startChunk();op('You haven\'t all three tokens yet.','error');endChunk();}return;}
+
+  if(tryQuirky(cmd))return;
+
+  var room=ROOMS[G.location];
+  if(room.exits[cmd]){cmdMove(room.exits[cmd]);return;}
+  var goM=cmd.match(/^(?:go|walk|move|head|travel|run|proceed|enter|exit|leave|climb|descend|ascend|make (?:my )?way(?:\s+to)?)\s+(?:to\s+|the\s+|into\s+|through\s+)?(.+)$/);
+  if(goM){
+    var arg=goM[1].trim();
+    if(room.exits[arg]){cmdMove(room.exits[arg]);return;}
+    var best=Object.entries(room.exits).find(function([k]){var kw=k.split(/\s+/);var aw=arg.split(/\s+/);return kw.some(function(kp){return aw.some(function(ap){return ap===kp&&ap.length>2;});});});
+    if(best){cmdMove(best[1]);return;}
+    startChunk();op('You can\'t get to "'+arg+'" from here. Type EXITS to see your options.','error');endChunk();return;
+  }
+  var xM=cmd.match(/^(?:examine|x|look at|look in|look inside|inspect|read|describe|study|check|view|peer at|peer into)\s+(.+)$/);
+  if(xM){cmdExamine(xM[1].trim());return;}
+  var tkM=cmd.match(/^(?:take|get|pick up|pick|grab|collect|acquire|retrieve|lift|fetch|gather|pocket)\s+(.+)$/);
+  if(tkM){cmdTake(tkM[1].trim());return;}
+  var drM=cmd.match(/^(?:drop|put down|set down|discard|leave|abandon)\s+(.+)$/);
+  if(drM){cmdDrop(drM[1].trim());return;}
+  var usM=cmd.match(/^(?:use|combine|apply|operate|try using|employ|light)\s+(.+)$/);
+  if(usM){cmdUse(cmd);return;}
+  var tlM=cmd.match(/^(?:talk|speak|chat|converse|ask|greet|address|hail|say hello to)\s+(?:to\s+|with\s+)?(.+)$/);
+  if(tlM){cmdTalk(tlM[1].trim());return;}
+  if(['talk','speak','chat'].includes(cmd)){cmdTalk('');return;}
+  if(/^(?:give|show|offer|present|hand|return|feed)\s+/.test(cmd)){cmdGive(raw);return;}
+  if(/^(?:use|combine|light|assemble|mend|fix|repair|redeem|set|present|spare|denounce|report)\b/.test(cmd)){
+    if(tryQuirky(cmd))return;
+    cmdUse(cmd);return;
+  }
+
+  startChunk();
+  op(rnd([
+    'That\'s not something you can do here - or the words are a little outside what this castle understands. Type HELP for commands.',
+    'You try it with great conviction. Grelling, six centuries old and unimpressed, declines to cooperate. Try HELP.',
+    'That\'s not a move the morning allows. Perhaps a different approach? HELP lists what\'s understood.'
+  ]),'error');endChunk();
+}
+
+/* ── MOVEMENT ── (the cellar is dark but not gated; the drain is a discovered detail, not an exit) */
+function cmdMove(dest){
+  G.location=dest;descRoom(false);
+  /* deliver Grim's stored reaction if the player arrives on the battlements post-convergence */
+  if(dest==='battlements'&&G.flags.coronation_ready&&!G.flags.grim_spoke){
+    /* handled interactively via TALK; leave a nudge in the room desc path */
+  }
+}
+
+var inputEl=document.getElementById('cmd-input');
+document.getElementById('cmd-submit').addEventListener('click',submit);
+inputEl.addEventListener('keydown',function(e){
+  if(e.key==='Enter'){submit();return;}
+  if(e.key==='ArrowUp'){
+    e.preventDefault();if(!G.history.length)return;
+    if(G.histIdx<0)G.histIdx=G.history.length-1;else G.histIdx=Math.max(0,G.histIdx-1);
+    inputEl.value=G.history[G.histIdx];inputEl.setSelectionRange(inputEl.value.length,inputEl.value.length);
+  }else if(e.key==='ArrowDown'){
+    e.preventDefault();if(G.histIdx<0)return;
+    G.histIdx=Math.min(G.history.length-1,G.histIdx+1);
+    inputEl.value=G.history[G.histIdx];inputEl.setSelectionRange(inputEl.value.length,inputEl.value.length);
+  }
+});
+function submit(){var v=inputEl.value.trim();if(!v)return;G.history.push(v);G.histIdx=-1;inputEl.value='';outEl.focus();showCmd(v);parse(v);setTimeout(function(){inputEl.focus();},50);}
+function quickCmd(cmd){G.history.push(cmd);G.histIdx=-1;showCmd(cmd);parse(cmd);inputEl.focus();}
+
+Object.entries(ITEMS).forEach(function([,it]){it._orig=it.room;});
+
+function init(){
+  var loaded=false;
+  try{var r=localStorage.getItem('tcc_save');if(r){var d=JSON.parse(r);if(d&&d.turns>0&&!d.gameOver){doLoad();loaded=true;}}}catch(e){}
+  startChunk('The Crooked Crown');
+  op('A coronation-morning comedy of pride, sugar, and things held too tightly.','system');
+  op('Type HELP for commands. The quick buttons below are always available. Up and down arrows recall previous commands.','system');
+  endChunk();
+  if(!loaded)descRoom(true);
+  upStatus();inputEl.focus();
+}
+init();
+
+</script>
+</body>
+</html>
